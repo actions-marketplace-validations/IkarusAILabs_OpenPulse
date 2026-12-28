@@ -38,7 +38,10 @@ from __future__ import annotations
 
 import hashlib
 from collections.abc import Iterable
-from typing import Any
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from core.advisory_queries import QueryCoverage
 
 SARIF_VERSION = "2.1.0"
 SARIF_SCHEMA_URI = "https://json.schemastore.org/sarif-2.1.0.json"
@@ -49,6 +52,8 @@ NO_EVIDENCE_RULE = "openpulse/no-applicable-evidence"
 
 _ERROR_IMPACTS = ("ACTION", "CRITICAL")
 TRUST_RULE_PREFIX = "openpulse/trust/"
+#: What the trust policy could not establish (A4): never an error, never a verdict.
+POLICY_INSUFFICIENT_RULE = "openpulse/policy/insufficient-evidence"
 #: Trust statuses reported without a policy, and their level.
 _TRUST_LEVELS = {
     "CONFIRMED_MALICIOUS": "warning",
@@ -287,9 +292,52 @@ _RULE_TEXT = {
 }
 
 
+def _insufficient_result(item: dict[str, Any]) -> dict[str, Any]:
+    """One thing the trust policy could not establish, as a SARIF note (A4).
+
+    Fixed text from the reason and the condition; no upstream statement.
+    """
+    rule = POLICY_INSUFFICIENT_RULE
+    label = str(item.get("dependency") or "")
+    reason = str(item.get("reason") or "")
+    condition = item.get("condition")
+    what = f"the policy's {condition}" if condition else "the trust policy"
+    return {
+        "ruleId": rule,
+        "level": "note",
+        "message": {
+            "text": f"{label}: {what} could not be established ({reason}). Not a violation; "
+            "the policy outcome is INSUFFICIENT_EVIDENCE."
+        },
+        "locations": [_location(str(item.get("uri") or ""))],
+        "partialFingerprints": {"openpulseFinding/v1": _fingerprint(label, rule, reason)},
+        "properties": {
+            "dependency": label,
+            "reason": reason,
+            "policy_condition": condition,
+            "trust_check": item.get("check"),
+            "used_in_verdict": False,
+        },
+    }
+
+
 def _rules(results: list[dict[str, Any]]) -> list[dict[str, Any]]:
     rules = []
     for rule_id in sorted({r["ruleId"] for r in results}):
+        if rule_id == POLICY_INSUFFICIENT_RULE:
+            rules.append(
+                {
+                    "id": rule_id,
+                    "name": "PolicyInsufficientEvidence",
+                    "shortDescription": {
+                        "text": "The trust policy could not be established for a dependency "
+                        "(not a violation, not a verdict)"
+                    },
+                    "helpUri": INFORMATION_URI + "/blob/main/docs/TRUST_POLICY.md",
+                    "properties": {"tags": ["dependency", "supply-chain", "openpulse", "trust"]},
+                }
+            )
+            continue
         if rule_id.startswith(TRUST_RULE_PREFIX):
             check = rule_id[len(TRUST_RULE_PREFIX) :]
             rules.append(
@@ -326,8 +374,14 @@ def build_sarif(
     tool_version: str,
     coverage: dict[str, Any] | None = None,
     trust_violations: list[dict[str, Any]] | None = None,
+    policy_outcome: dict[str, Any] | None = None,
+    advisory_coverage: QueryCoverage | None = None,
 ) -> dict[str, Any]:
     """(contract, artifact uri) pairs -> one SARIF 2.1.0 log (single run).
+
+    ``policy_outcome`` (A4) is ``{"outcome", "insufficient"}`` with each
+    counted item located (``uri``): each becomes a ``note``, and the run
+    records the outcome. ``None`` without a policy.
 
     ``trust_violations`` are the run's trust policy violations (with ``uri``
     and ``label``): they turn the matching trust results into errors.
@@ -336,10 +390,15 @@ def build_sarif(
     (``{"status", "reasons"}``); PARTIAL and FAILED are surfaced as a
     warning notification so a partial scan can never read as clean.
     NOT_APPLICABLE (no repository in the run) has nothing to warn about.
+
+    ``advisory_coverage`` warns the same way about packages whose advisories
+    were not evaluated; nothing is added when every package was answered for.
     """
     pairs = list(entries)
     results, omitted = _results(pairs)
     results += [_trust_result(item) for item in trust_items(pairs, trust_violations)]
+    insufficient = list((policy_outcome or {}).get("insufficient") or [])
+    results += [_insufficient_result(item) for item in insufficient]
     rules = _rules(results)
     index = {rule["id"]: i for i, rule in enumerate(rules)}
     for result in results:
@@ -361,6 +420,13 @@ def build_sarif(
                 },
             }
         )
+    advisory_properties: dict[str, Any] = {}
+    if advisory_coverage is not None and (note := advisory_coverage.note()):
+        notifications.append({"level": "warning", "message": {"text": note.removeprefix("⚠️ ")}})
+        advisory_properties = {
+            "advisory_query_coverage": advisory_coverage.status,
+            "advisory_not_evaluated": len(advisory_coverage.missing),
+        }
     invocation: dict[str, Any] = {"executionSuccessful": True}
     if notifications:
         invocation["toolExecutionNotifications"] = notifications
@@ -386,6 +452,9 @@ def build_sarif(
                     "contracts": len(pairs),
                     "not_affected_omitted": omitted,
                     "trust_policy_violations": len(trust_violations or []),
+                    "policy_outcome": (policy_outcome or {}).get("outcome"),
+                    "policy_not_established": len(insufficient),
+                    **advisory_properties,
                 },
             }
         ],
@@ -408,7 +477,12 @@ def render_summary(sarif: dict[str, Any]) -> str:
     """Markdown job summary (``$GITHUB_STEP_SUMMARY``) from a SARIF log."""
     run = sarif["runs"][0]
     trust = [r for r in run["results"] if r["ruleId"].startswith(TRUST_RULE_PREFIX)]
-    results = [r for r in run["results"] if not r["ruleId"].startswith(TRUST_RULE_PREFIX)]
+    unestablished = [r for r in run["results"] if r["ruleId"] == POLICY_INSUFFICIENT_RULE]
+    results = [
+        r
+        for r in run["results"]
+        if not r["ruleId"].startswith(TRUST_RULE_PREFIX) and r["ruleId"] != POLICY_INSUFFICIENT_RULE
+    ]
     props = run["properties"]
     counts = {level: sum(1 for r in results if r["level"] == level) for level in _LEVEL_ORDER}
     lines = [
@@ -422,6 +496,8 @@ def render_summary(sarif: dict[str, Any]) -> str:
         f"- Repository inspection coverage: **{props['inspection_coverage']}**"
         + _categories_md(props.get("inspection_coverage_categories")),
     ]
+    if props.get("policy_outcome"):
+        lines.append(f"- Trust policy outcome: **{_md(props['policy_outcome'])}**")
     for invocation in run.get("invocations", []):
         for note in invocation.get("toolExecutionNotifications", []):
             lines += ["", f"> [!WARNING]\n> {_md(note['message']['text'])}"]
@@ -462,6 +538,24 @@ def render_summary(sarif: dict[str, Any]) -> str:
             lines.append(
                 f"| {r['level']} | `{_md(uri)}` | `{_md(p['dependency'])}` | "
                 f"{_md(p['trust_check'])} | {_md(p['trust_status'])} | {policy} |"
+            )
+    if unestablished:
+        lines += [
+            "",
+            "### Trust policy: not established",
+            "",
+            f"{len(unestablished)} check(s) the policy asks about could not be established. "
+            "None is a violation; each is a reason the run cannot say the policy holds.",
+            "",
+            "| File | Dependency | Condition | Reason |",
+            "|---|---|---|---|",
+        ]
+        for r in unestablished:
+            p = r["properties"]
+            uri = r["locations"][0]["physicalLocation"]["artifactLocation"]["uri"]
+            lines.append(
+                f"| `{_md(uri)}` | `{_md(p['dependency'])}` | "
+                f"{_md(p.get('policy_condition') or '-')} | {_md(p['reason'])} |"
             )
     lines += [
         "",

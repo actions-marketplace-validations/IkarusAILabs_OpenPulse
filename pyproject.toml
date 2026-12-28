@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "ikarus-openpulse"
-version = "0.21.0"
+version = "0.26.0"
 description = "OpenPulse - research software for evidence-based dependency decisions (Ikarus AI Labs)"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -26,6 +26,7 @@ packages = [
   "analyzers", "analyzers.activity", "analyzers.distribution", "analyzers.license",
   "analyzers.lifecycle", "analyzers.security", "analyzers.support",
   "cli",
+  "community_watch",
   "collectors", "collectors.cve", "collectors.endoflife", "collectors.github",
   "collectors.kev", "collectors.nvd", "collectors.osv", "collectors.registries",
   "core", "core.detections", "core.entities", "core.events", "core.evidence",
@@ -37,7 +38,7 @@ package-dir = {"openpulse_data" = "data", "openpulse_schemas" = "schemas"}
 
 [tool.setuptools.package-data]
 openpulse_data = ["*.yaml", "fixtures/*/event.json", "reference/*.json"]
-openpulse_schemas = ["evidence-contract/*/schema.json"]
+openpulse_schemas = ["evidence-contract/*/schema.json", "agent-interface/*/*.schema.json"]
 
 [project.optional-dependencies]
 dev = ["pytest>=9.1.1", "ruff>=0.17.1"]

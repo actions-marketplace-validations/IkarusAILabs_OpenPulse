@@ -129,6 +129,23 @@ def test_project_lifecycle_lists_supported_cycles():
     }
 
 
+def test_project_lifecycle_reports_active_support_separately_from_eol():
+    cycles = [
+        {"cycle": "17", "eol": "2029-11-08", "support": True},
+        {"cycle": "16", "eol": "2028-11-09", "support": "2025-11-13"},
+        {"cycle": "15", "eol": "2027-11-11"},
+    ]
+    lookups = Lookups(fetch=lambda slug: {"endoflife": cycles})
+    out = project_lifecycle("postgres", lookups=lookups, today=TODAY)
+
+    assert {c["cycle"]: c["active_support"] for c in out["cycles"]} == {
+        "17": "active",
+        "16": "ended",
+        "15": "unknown",
+    }
+    assert out["supported_cycles"] == ["17", "16", "15"]
+
+
 def test_advisories_are_summarized_version_specific_first():
     from collectors.osv.collector import parse_vulns
 
@@ -209,7 +226,7 @@ def test_current_mode_is_the_default_and_bounds_evidence_age():
         "freshness_bound_applied": True,
         "unresolved_identity": "undetermined",
     }
-    assert out["verdict"]["relationship"] == "NOT_AFFECTED"  # 2026-09 evidence is fresh
+    assert out["verdict"]["relationship"] == "NOT_AFFECTED"  # the bundled evidence is fresh
     assert out["note"] == agent_tools.NOTE
 
 
@@ -239,7 +256,8 @@ def test_bound_is_configurable():
         version="5.0",
         ecosystem="PyPI",
         live=False,
-        today=TODAY,
+        # The bundled event was fetched on 2026-12-28.
+        as_of=datetime(2027, 1, 10, tzinfo=timezone.utc),
         max_evidence_age_days=7,
     )
     assert out["evaluation_context"]["max_evidence_age_days"] == 7

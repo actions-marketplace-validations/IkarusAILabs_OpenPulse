@@ -10,25 +10,52 @@
 
 Use this framing without claiming that the combined model is already proven. The combined assurance experiment is hypothesised, not established.
 
-Status (2026-11-02): track T is being implemented release by release (v0.12.0 to v0.21.0 released); see the track T section and `docs/NEXT_PHASES.md`. Status (2026-11-01): **product development continues alongside track R** (owner decision; see "Amendment 2026-11-01" below). v0.9.0 "Anchored Trust" and v0.10.0 "Verified Releases & Safe Gates" are released; M6 is no longer paused. Status (2026-10-31): track T, AI Dependency Trust Assurance, is added as a planned, separate future study (see below). It changes neither track R nor R's precedence. Status (2026-10-30): research track R (below) takes precedence until the TR-2026-01 journal submission. Earlier status (2026-10-28): v0.7.0 "Channels" released (MCP server for AI coding agents, DefectDojo export, Dependency-Track upload, release-line verdict fix #133, install name `ikarus-openpulse`); v0.7.1 adds collector response caps (#155) and hash-locked installs (#156); Phase A correctness and leak fixes merged (#112, #113, #115–#120); intelligence schema 0.5.0, evidence contract v1.1, CI on Linux + Windows, deterministic SBOM archived. Test count is reported by CI. Next phases: `docs/NEXT_PHASES.md`. This reset supersedes the 2026-10-02 M1–M8 sequence: the milestones below re-baseline it against implementation reality and the research programme, they do not discard it.
+Status (2026-12-28): v0.26.0 "Version Ranges Decide" lets an advisory's version range decide beside a `GIT` range (#436). Status (2026-12-21): v0.25.0 "More Lockfiles" collects the `uv.lock`, `Pipfile.lock`, `pnpm-lock.yaml` and `yarn.lock` readers (#386: #393, #405, #406, #415), the endoflife.date `support: true` fix (#409) and the Community Watch Phase 1 pilot (decision 26; #424, #430), which has not run on a real list. The December 2026 lifecycle and intelligence reports still carry the misreading #409 fixed; correcting them is Phase 16 A7. The SBOM lifecycle design note (item 4) is merged and awaits approval (decision 24). Status (2026-12-09): v0.24.1 patches the attribution interface after its first end-to-end run with SafeAI. Status (2026-12-07): v0.23.0 (A4, insufficient-evidence outcome) and v0.24.0 (A3, agent-to-dependency attribution interface, experimental 0.1) are released; 2027 direction items 2 and 5 updated. Status (2026-11-29): the TR-2026-01 journal version is set aside (owner decision, #367); track R no longer takes precedence, and research effort goes to the track T study. Status (2026-12-06): 2027 priorities added in "2027 direction" below; nothing is removed. Status (2026-11-02): track T is being implemented release by release (v0.12.0 to v0.24.0 released); see the track T section and `docs/NEXT_PHASES.md`. Status (2026-11-01): **product development continues alongside track R** (owner decision; see "Amendment 2026-11-01" below). v0.9.0 "Anchored Trust" and v0.10.0 "Verified Releases & Safe Gates" are released; M6 is no longer paused. Status (2026-10-31): track T, AI Dependency Trust Assurance, is added as a planned, separate future study (see below). It changes neither track R nor R's precedence. Status (2026-10-30): research track R (below) takes precedence until the TR-2026-01 journal submission. Earlier status (2026-10-28): v0.7.0 "Channels" released (MCP server for AI coding agents, DefectDojo export, Dependency-Track upload, release-line verdict fix #133, install name `ikarus-openpulse`); v0.7.1 adds collector response caps (#155) and hash-locked installs (#156); Phase A correctness and leak fixes merged (#112, #113, #115–#120); intelligence schema 0.5.0, evidence contract v1.1, CI on Linux + Windows, deterministic SBOM archived. Test count is reported by CI. Next phases: `docs/NEXT_PHASES.md`. This reset supersedes the 2026-10-02 M1–M8 sequence: the milestones below re-baseline it against implementation reality and the research programme, they do not discard it.
 
 Status words used in this document: DONE, ACTIVE, VALIDATION, NEXT, FUTURE, RESEARCH, PAUSED. Research claims are additionally qualified as observed, implemented, validated, hypothesised, or planned — hypotheses are never described as established capabilities.
 
-## Re-baseline 2026-10-30: research track R takes precedence
+## 2027 direction (added 2026-12-06)
 
-An external recommendation on TR-2026-01 (assessment: `papers/tr-2026-01/RECOMMENDATION_ASSESSMENT.md`) concludes that the report is a sound specification and implementation audit, but not yet a competitive journal submission. Its missing piece is evidence that completeness-aware decisions are *better* than simpler alternatives. We accept that conclusion. Until the journal submission, **track R below is the priority**. Everything else is either a prerequisite for R or waits.
+This section sets priorities for 2027. Every milestone, track, decision and release record below stays as written. Commercial plans (pricing, targets, effort) are kept out of this public roadmap; it records product scope and status only.
+
+OpenPulse stays a standalone open project with its own question: *can we trust this dependency, what changed upstream, and does that change affect our actual software?* It keeps both halves: before installation (track T) and after installation (M2, M5, M6). The roadmap principles are unchanged: no EOL database, no generic SCA, no health score, no AI in the decision path.
+
+**Priority order for 2027.**
+
+1. **Reach users.** Publish `ikarus-openpulse` on PyPI (D2, owner decision 7) and list the Action on the Marketplace (R4). Both have waited since October; until they land, every other feature reaches almost no one.
+2. **Agent-to-dependency attribution with SafeAI (M8, M9 first step).** For each dependency a pull request adds: which agent and change introduced it, whether the agent held authority to change dependencies (SafeAI's `dependency` dimension), whether it passed the trust policy (`gate`), and, later, which upstream changes affected it (scheduled watch, v0.21.0). Built through an interface contract and the existing evidence contract consumer (v0.19.0), never a coupled runtime. Status: interface RELEASED as experimental 0.1 in v0.24.0 (Phase 16 A3, decision 22; `docs/AGENT_ATTRIBUTION_INTERFACE.md`); SafeAI's exporter (its D-3) is released in SafeAI v2.18.0. First end-to-end run with SafeAI's real exporter on a real dependency change done 2026-12-07 (`data/fixtures/agent-interface-e2e/`); SafeAI released the exporter in v2.18.0, and the same day, both GitHub Actions ran together on a real pull request: SafeAI v2.18.0's `agent-routes` and OpenPulse's `agent-routes` (`main` at 4dbae98), in a private test repository holding the same npm change. The routes document was accepted, both sides named the same head commit, the lockfile is `match`, the agent is attributed, and live trust checks ran for the 8 changed packages. The combined decision stays RESEARCH.
+3. **Upstream change ledger (M2, M3).** Publish the evidence-gated record of non-lifecycle changes (distribution and registry moves such as Bitnami, licence changes, ownership and repository moves, deprecations) as a dated, citable open dataset alongside the monthly reports. Status: NEXT.
+4. **Lifecycle evidence for SBOMs.** Map OpenPulse lifecycle and support verdicts onto CycloneDX/SPDX fields that SBOM consumers ask for (support level, end-of-support date), with `UNKNOWN` kept as unknown. Context: FDA premarket guidance asks for support status per component; the EU CRA makes support periods a manufacturer obligation. OpenPulse makes no compliance claim. Status: design note merged 2026-12-12 and revised 2026-12-15 (#402, #404; `docs/SBOM_LIFECYCLE_FIELDS.md`), proposed, not approved (decision 24). No code until it is approved; `annotate-sbom` builds on the corrected `support` reading (#409).
+5. **An explicit insufficient-evidence outcome** in `gate`, `check --policy` and `attest --policy`, aligned with SafeAI's planned `insufficient-evidence` outcome, so "could not check" is a decision of its own rather than a usage error. Status: RELEASED in v0.23.0 (Phase 16 A4, decision 21; `docs/INSUFFICIENT_EVIDENCE.md`), additive: default exit codes unchanged, a separate exit code only with `--exit-insufficient`. SafeAI's counterpart (its D-2) is still planned.
+
+**Approved pilot: Community Watch (decision 26, approved 2026-12-19).** A read-only pilot that runs the existing engine over about 20 curated AI-native repositories, checks whether each project already knows about a finding, and produces a private review report. No discovery engine, no publication; reporting to maintainers is a later phase that needs A1 and A7 first and a decision of its own. It competes with the priorities above for effort, so it is approved as a bounded pilot only. Assessment, architecture, threat model, reporting policy and operations: `docs/community-watch/`. Status: Phase 1 IN PROGRESS (`openpulse community-watch assess` and `review`, read-only); not yet run against the pilot list.
+
+**Held, not removed.**
+
+- **Track T:** existing checks are maintained, and the registered study (TR5–TR7) continues. No new detection indicators beyond the study: malicious-package *detection* stays out of scope (T-F1), and fast malware response belongs to dedicated vendors and registries.
+- **M6 hosted surfaces** (hosted dashboards, a hosted notification service, portfolio monitoring): only when a design partner asks. The Action-based scheduled watch (v0.21.0) is the supported way to monitor.
+- **M7 Intelligence Network:** FUTURE, unchanged.
+- **New ecosystems:** only on demand (#153 stays open).
+
+**Combined assurance (research hypothesis, not a capability).** An AI-made change may be reviewed faster and more safely when dependency evidence and agent authority evidence are combined under one deterministic policy. This is M9, to be run on design-partner repositories as well as curated scenarios. No claim is made until a working integration exists and the evaluation is published.
+
+## Re-baseline 2026-10-30: research track R (precedence ended 2026-11-29)
+
+**Owner decision 2026-11-29: the TR-2026-01 journal version is set aside.** Its open protocol (R-A2) stays as written and is not archived; the missing factorial policies (L₀, L_K, X_K, T₀) are not built, and R-C's held-out study and R-D wait with it. TR-2026-01 itself stays published as a technical report with its current claims. Research effort goes to the track T study instead. Nothing in the frozen evaluation (`evaluation/`, the freeze tags) changes.
+
+An external recommendation on TR-2026-01 (assessment: `papers/tr-2026-01/RECOMMENDATION_ASSESSMENT.md`) concludes that the report is a sound specification and implementation audit, but not yet a competitive journal submission. Its missing piece is evidence that completeness-aware decisions are *better* than simpler alternatives. We accept that conclusion. From 2026-10-30 to 2026-11-29, track R below was the priority; that ended with the owner decision above. The R items below are kept as the record of what was done and what was set aside.
 
 - Target: "Level 2", an empirically strengthened manuscript. It needs a precise contribution, independent validation, labelled historical cases and a comparative evaluation. Level 3 (multiple ecosystems, longitudinal and practitioner studies) is not a prerequisite.
 - TR-2026-01 itself may be published now as a technical report, with its claims as they stand. The journal version waits for R-C.
 - Rule for R: build only what an experiment needs. Every R item names the research question it serves.
 
-**Amendment 2026-11-01 (owner decision): product development is not frozen for the paper.** Track R stays the research priority, but product features no longer wait for the journal submission; they are planned on their own merits, release by release. One guardrail stays: product work never changes the frozen evaluation (`evaluation/`, `build_v1_contract`, the freeze tags) or the verdict semantics the registered study depends on without an explicit owner decision. The table below records what this un-pauses.
+**Amendment 2026-11-01 (owner decision): product development is not frozen for the paper.** Track R stayed the research priority until 2026-11-29 (see the owner decision above), but product features no longer waited for the journal submission; they are planned on their own merits, release by release. One guardrail stays: product work never changes the frozen evaluation (`evaluation/`, `build_v1_contract`, the freeze tags) or the verdict semantics the registered study depends on without an explicit owner decision. The table below records what this un-pauses.
 
 ### R-A — Research design (contribution and protocol)
 STATUS: ACTIVE
 
 - [ACTIVE] **R-A1:** State the contribution as a testable model: when a negative applicability verdict is justified (scope typing, completeness with a basis, exact vs envelope, identity, freshness). Claim the model and its evaluation. Do not claim completeness reasoning or three-valued logic as new.
-- [DONE 2026-10-31 as an open protocol] **R-A2:** The registration is complete in `evaluation/REGISTRATION.md`, and the registered analysis is implemented in `evaluation/registration.py`, with frozen constants and tests. It also implements S3, G4, W1–W3 and D1–D2, and sets the stopping rule and the inclusion criteria. The single author will not archive or run it alone, because it needs independent annotators. It is offered to independent teams, who register it in their own name (REGISTRATION, "Who runs it").
+- [DONE 2026-10-31 as an open protocol; SET ASIDE 2026-11-29, owner] **R-A2:** The registration is complete in `evaluation/REGISTRATION.md`, and the registered analysis is implemented in `evaluation/registration.py`, with frozen constants and tests. It also implements S3, G4, W1–W3 and D1–D2, and sets the stopping rule and the inclusion criteria. The single author will not archive or run it alone, because it needs independent annotators. It is offered to independent teams, who register it in their own name (REGISTRATION, "Who runs it").
   - **Primary:** C vs B. H1 is safety: event-level false-clear share, δ 0.05, ≥ 60 events. H2 is a resolution gain of ≥ 0.10.
   - **Secondary**, Holm-corrected: C vs V equivalence within ±0.05; A vs C false clears; C vs R resolution (S3).
   - **Guardrails:** silent misses ≤ 0.02; unresolved ≤ B + 0.05; per-class flag above 0.60; C's median W1 ≤ B's (G4).
@@ -79,7 +106,7 @@ STATUS: ACTIVE
 - [LATER, only if R-C needs it] Ecosystem expansion beyond the current three change classes on two platforms.
 
 ### R-C — Empirical evaluation
-STATUS: NEXT for the held-out study, which waits on an independent team to register and run the R-A2 open protocol. R-C0, the exploratory retrospective study, is done.
+STATUS: SET ASIDE 2026-11-29 (owner) for the held-out study, which waits on an independent team to register and run the R-A2 open protocol. R-C0, the exploratory retrospective study, is done.
 
 - [ACTIVE 2026-10-30, design awaiting approval] **R-C0:** Retrospective study on real historical changes. It answers the recommendation's Priority 2. It is exploratory, reported separately, and never pooled with the registered result.
   - Rules: `evaluation/retrospective/DESIGN.md`. Screened candidates: `evaluation/retrospective/SHORTLIST.md`, with 27 of 33 included or provisional across 6 classes.
@@ -92,11 +119,12 @@ STATUS: NEXT for the held-out study, which waits on an independent team to regis
 - Pre-commitment: the result decides the claim. "Fewer false clears at the cost of more abstentions" and "no better than the strong baseline" are both reportable outcomes. Neither is repaired by adding features.
 
 ### R-D — Paper revision and submission
-STATUS: FUTURE (after R-C)
+STATUS: SET ASIDE 2026-11-29 (owner; was FUTURE, after R-C)
 
 - **R-D1:** Rewrite the introduction and contributions around the demonstrated gap. Every major claim cites an R-C result or is removed.
 - **R-D2:** Reproducibility package: a tagged, archived release (DOI) containing the dataset with its SHA-256, the protocol version, the harness, raw results, ground-truth construction notes, and examples of wrong and unresolved decisions.
 - **R-D3:** Choose the venue from the finished contribution, not before.
+- **R-D4 (added 2026-11-30):** Companion publications. Shorter pieces the work already supports (testing against the specification, the threat-evidence review, the prevalence blog) and the practitioner companion to TR-2026-01, each with its gate: `docs/PUBLICATIONS.md`. They never pre-empt a registered study or report a frozen evaluation's re-run as its result.
 
 ### What track R pauses or defers
 
@@ -236,7 +264,7 @@ EVIDENCE
 ACTION
 ```
 
-Shipped: YAML watchlists, CycloneDX + SPDX SBOM input (`core/sbom_reader.py`), container image inventories (`core/image_inventory.py`), lockfile input - package-lock.json/poetry.lock/Cargo.lock (`core/lockfile_reader.py`), package manifests - requirements.txt/pyproject.toml/pom.xml/go.mod/Cargo.toml (`core/manifest_reader.py`), and GitHub repository input (`core/github_reader.py`). All inputs converge on the same canonical identity and applicability semantics — never a second matching engine, never generic SCA coverage-chasing. GitHub inspection is bounded, commit-pinned, and reports partial/unsupported coverage rather than treating absence as proof of no dependencies.
+Shipped: YAML watchlists, CycloneDX + SPDX SBOM input (`core/sbom_reader.py`), container image inventories (`core/image_inventory.py`), lockfile input - package-lock.json/pnpm-lock.yaml/yarn.lock/poetry.lock/uv.lock/Pipfile.lock/Cargo.lock/composer.lock/packages.lock.json (`core/lockfile_reader.py`), package manifests - requirements.txt/pyproject.toml/pom.xml/go.mod/Cargo.toml (`core/manifest_reader.py`), and GitHub repository input (`core/github_reader.py`). All inputs converge on the same canonical identity and applicability semantics — never a second matching engine, never generic SCA coverage-chasing. GitHub inspection is bounded, commit-pinned, and reports partial/unsupported coverage rather than treating absence as proof of no dependencies.
 
 ## M6 — Early Warning
 STATUS: NEXT (un-paused 2026-11-01; paused 2026-10-30 for track R; was ACTIVE / OPERATIONALIZATION)
@@ -297,6 +325,8 @@ Banned as primary success metrics: projects monitored, collectors, findings, lif
 
 Every major milestone produces at least one of: benchmark, dataset, schema, evidence contract, case study, reproducibility package, technical report, academic paper, reference implementation. This is what makes OpenPulse a research instrument, not a prototype.
 
+What is published from these artefacts, when, and behind which gate: `docs/PUBLICATIONS.md`.
+
 ## External developments review (2026-10-28)
 
 Checked against recent research and open-source tools. Items are adopted only where they strengthen an existing layer; nothing here reopens the rejected list (EOL database, generic SCA, collector count, opaque scores, AI in the trusted path).
@@ -322,13 +352,13 @@ And which of these did nobody check at all?
 
 Track T extends layers 2 (evidence), 3 (identity) and 9 (AI-mediated change). It is planned as its own study, with its own design, registration and evaluation.
 
-**Relationship to track R.** Track T does not touch track R. It is not part of the TR-2026-01 registration: the registration's §13 already lists discovery and the agent interface as outside that study. It does not change R's hypotheses, thresholds, population, scope or precedence. Since 2026-11-01, product work no longer waits for the journal submission: track T starts with Phase 0 below, which is design and desk research only.
+**Relationship to track R.** Track T does not touch track R. It is not part of the TR-2026-01 registration: the registration's §13 already lists discovery and the agent interface as outside that study. It does not change R's hypotheses, thresholds, population or scope. (R's precedence ended on 2026-11-29; track T is now the research priority.) Since 2026-11-01, product work no longer waits for the journal submission: track T starts with Phase 0 below, which is design and desk research only.
 
 Three rules apply to later T code:
 
 - It must not change any `check_dependency` verdict. T's outputs are new, separately labelled fields.
 - It must not modify the frozen implementation or `evaluation/`.
-- It competes with R for reviewer time, so R wins.
+- It competed with R for reviewer time, and R won until 2026-11-29; since the journal version was set aside, T has that time.
 
 **Positioning.** OpenPulse stays evidence-based dependency intelligence. Track T makes it complement OSV, the registries, Sigstore, SLSA, SBOM tools and malware scanners. It does not replace any of them.
 
@@ -589,6 +619,12 @@ This study can share infrastructure with E4, the dependency-decision experiment 
 - DONE 2026-11-01: v0.9.0 "Anchored Trust" - derived authority (#224) and independence (#227), clock trust (#223), keyed history with rotation and adoption (#229-#232, #235), rollback and downgrade detection (#233), anchors (#234), evidence contract 2.0.0 (#236).
 - DONE 2026-11-06: v0.17.0 "Gate-to-Install Integrity" (#315, #322, #323, #325-#327): gate receipts verified before install, lockfile digests always checked by the gate, adversarial end-to-end install tests.
 - DONE 2026-11-07: v0.18.0 "Inspection Coverage Assurance" (#331-#334; S1 in v0.16.0): no silent omissions, recorded discovery scope (contract 2.4.0), no all-clear over PARTIAL coverage, monorepos. The `--fail-on` default (decision 15) stays open.
+- DONE 2026-12-28: v0.26.0 "Version Ranges Decide" (#435-#437, #439): a `GIT` range no longer withholds the answer of a version range in the same advisory entry; the bundled Bitnami, Django 4.2 and iText events are refreshed (#439).
+- DONE 2026-12-21: v0.25.0 "More Lockfiles" (#393, #399, #405, #406, #409, #415, #424, #425, #428, #430): `uv.lock`, `Pipfile.lock`, `pnpm-lock.yaml` and `yarn.lock` are read; `support: true` is ongoing support; history keys survive Git Bash on Windows; the read-only Community Watch pilot.
+- DONE 2026-12-09: v0.24.1 (Phase 16 A3; #394-#397): a file SafeAI lists that `attest` did not read is `not_compared`; the first end-to-end run with SafeAI's exporter and a real GitHub Actions run of both Actions are recorded.
+- DONE 2026-12-07: v0.24.0 "Attributed Changes" (Phase 16 A3, decisions 21 and 22; #380-#384, with #379): the agent-to-dependency attribution interface with SafeAI, experimental 0.1: schemas, a strict reader for SafeAI's routes document, the change-evidence document, `attest --change-evidence` and the Action's inputs. SafeAI's side is its D-3.
+- DONE 2026-12-07: v0.23.0 "Not Established" (Phase 16 A4, decision 21; #374-#377): an insufficient-evidence outcome for `gate`, `check --policy` and `attest --policy`, with reasons, an opt-in exit code, receipt 1.1, SARIF notes, the job summary and the Action's `policy-outcome` output; the gate no longer counts uncovered ecosystems as checked. Agents get the outcome through A3's change-evidence document (v0.24.0), not a new MCP tool.
+- DONE 2026-11-29: v0.22.0 "Kept Associations" (#365): a heuristic or unreviewed identity mapping no longer clears an association (TR-2026-01 D16), agent and MCP answers carry the cause behind every verdict (F-17), reporting fixes in the registered analysis (F-04 to F-06), and the research-readiness package with its reproduction check in CI.
 - DONE 2026-11-12: v0.21.0 "Your Dependencies, Watched" (M6, decision 20; #354-#359, with #343): registry changes for a project's own npm and PyPI dependencies (`--registry-changes`), the Action's history kept between runs and audited on restore (`history: on`, `openpulse history-audit`), observation of the repositories dependencies name (`--observe-repositories`), new-only reporting (`--new-only`, `new-findings`), delivery to a signed webhook or one issue (`deliver-new`, `notify-webhook`, `notify-issue`), a scheduled-watch example with an end-to-end test of two runs, and Composer and NuGet lockfiles (part of #153) - see `docs/NEXT_PHASES.md` Phase 15.
 - DONE 2026-11-09: v0.20.0 "Change Evidence Beyond Lifecycle" (M2; #347-#352): a keyed GitHub repository history whose license, archive and owner changes are findings (experimental until a live firing), license changes between npm and PyPI releases, npm deprecations and PyPI yanks and Inactive classifiers, each finding stating its confidence and evidence basis, lead time kept for lifecycle events, and six verified cases in `docs/DISCOVERIES.md` - see `docs/NEXT_PHASES.md` Phase 14.
 - DONE 2026-11-08: v0.19.0 "Evidence Consumer and Portability" (#336-#341): a standalone consumer with no OpenPulse code that validates exact versions, verifies 1.x and 2.x hashes and summarises outcomes without a pass, tested on documents from every released contract version; OpenPulse's 1.0 verification fixed. R-C stays the critical dependency for any empirical claim - see `docs/NEXT_PHASES.md` Phases 11-13.
@@ -600,15 +636,8 @@ This study can share infrastructure with E4, the dependency-decision experiment 
 - DONE 2026-11-01: v0.11.0 "Early Warning Operations" (#252-#257, M6 un-paused): persistent alert delivery with dedup, retry and dead-letter (#78), a `warnings` severity gate, signed webhooks, MCP hardening, track T Phase 0 (approved) and its first milestone T-M1, registry existence (#257) - see `docs/NEXT_PHASES.md` Phase 5.
 - DONE 2026-11-01: v0.10.0 "Verified Releases & Safe Gates" (#240-#249): attested tag-triggered releases (#111), gates that fail on FAILED coverage (#101), `NOT_APPLICABLE` coverage (#109, #102), DNS-pinned webhooks (M5) and hardening issues - see `docs/NEXT_PHASES.md` Phase 3. Product work continues alongside track R (amendment 2026-11-01).
 
-## Next 8–16 weeks (re-baselined 2026-10-30; supersedes the 2026-10-21 list)
+## Next steps
 
-This is a planning estimate, not a commitment: independent labelling and ground-truth construction may take longer.
-
-1. **Weeks 1–2:** publish TR-2026-01 as a technical report with its current claims. Register the protocol (R-A2). Fix F1 (R-B3). Build the strong baseline (R-B4) and the identity ablation (R-B5). Recruit annotators and an independent oracle author (R-B7, R-C2).
-2. **Weeks 2–6:** contract negative-meaning fields (R-B6). Independent oracle and edge-case set (R-B7). Freeze the implementation and tag it. Start the prospective event window (R-C1).
-3. **Weeks 6–12:** independent labelling (R-C2), the comparison and ablations (R-C3), discovery precision and recall (R-C4).
-4. **Weeks 12–16:** paper revision and reproducibility package (R-D).
-
-Superseded items from the 2026-10-21 list: v0.9.0 Anchored Trust moves after R-C. M6 operationalisation is PAUSED. The M4 benchmark harness is superseded by R-B1, the evaluation harness. Real non-lifecycle discovery (M2) continues only where it feeds R-C1.
+Superseded 2026-11-30. The research schedule (owner-only steps, the people each study needs, the order of the papers) is `docs/research/PUBLICATION_ROADMAP.md`; the shorter pieces are `docs/PUBLICATIONS.md`. The earlier "Next 8–16 weeks" list (2026-10-30) is in this file's git history. Its weeks 1–2 items were not done as listed, M6 was un-paused on 2026-11-01, and R-A2, R-C and R-D were set aside on 2026-11-29 (#367).
 
 Do not add unrelated features. This roadmap exists to stop OpenPulse from becoming a feature-rich data aggregator and instead drive it toward a defensible dependency-intelligence product and a credible research instrument.

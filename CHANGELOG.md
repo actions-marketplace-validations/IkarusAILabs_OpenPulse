@@ -2,6 +2,155 @@
 
 All notable changes to OpenPulse. Versions follow semver; while the project is `0.x`, minor versions may change behavior and are called out under **Upgrade notes**. Intelligence-schema and evidence-contract versions are tracked separately (see `docs/EVIDENCE_CONTRACT.md`).
 
+## Unreleased
+
+### Upgrade notes
+
+- **`check --strict`, `check --fail-on` and `attest --fail-on` can now fail where they passed.** With `--raw-bundle-dir`, they exit 1 when `discover` did not get an answer for a package OSV covers: it was over `--max-packages` (default 500), its query failed, it was added to the inventory after `discover` ran, or its bundle file is gone. Run `discover` again; it prints the `--max-packages` value that covers every package. Each package is one request to OSV.
+- **Folders written by 0.26.0 or earlier, or by hand, have no record of what was queried.** A package without a bundle there no longer reads as evaluated. `--strict` and `--fail-on` still pass on it; `--fail-on-partial` fails.
+- **`attest` can report more affected packages.** It now reads the same bundle as `check` for a package the catalog lists under another name, such as PyPI `redis`.
+
+### Changed
+
+- **`openpulse check` no longer shows an unconfirmed package match as `🚨 AFFECTED`.** When every advisory behind a result names the package but none could be matched to the pinned version, the line reads `⚠️ torch==2.13.0: PACKAGE MATCH, version not confirmed (AFFECTS_PACKAGE)`, and the total says how many results are of this kind. The MCP tools already count these advisories apart. Only this text changes: the result still counts as affected, and relationships, contracts, SARIF, `--digest`, webhooks, exit codes and `--fail-on` are the same. A script that searches the text for `AFFECTED (AFFECTS_PACKAGE)` needs updating.
+- **`⚠️` prints as `[warning]`** on a console that cannot show it.
+- **`discover` always writes `OUT/bundles`,** with `_queries.json`, the list of packages queried and not queried. Before, a run without advisories wrote no folder and `check --raw-bundle-dir` stopped with a usage error.
+
+### Fixed
+
+- **A package that was never queried no longer reads as "evaluated, no applicable evidence".** `check`, its `--digest` and webhook, `digest`, `warnings` and `attest` (stderr, SARIF, job summary) name the packages without an advisory answer and why. SARIF gains the run properties `advisory_query_coverage` and `advisory_not_evaluated` only when there is a gap. Relationships and evidence contracts are unchanged.
+- **Packages that share a name with a catalogued project are queried.** npm `mongodb`, `mysql`, `angular` and every other package named like a catalogued project it does not belong to (127 names for npm) were skipped as having "no stable identity key", because their key (`npm:mongodb`) is not a portable file name. The name is now encoded. The package is still never read as the project.
+- **The `discover` message for skipped packages names `--max-packages`,** not `--max-targets`.
+- **`attest` reads the bundles of catalogued packages.** It looked for PyPI `redis` under `redis.json`, where `discover` writes `redis-py.json`, so advisories `check` reported were missing.
+- **Community Watch no longer marks a security finding `already_fixed`** when OSV was not asked about the package in that run, or did not answer.
+
+- **`pnpm-lock.yaml` files with two documents are read.** A project that pins pnpm itself has pnpm's own packages in a first document and its dependencies in a second; the file was refused as invalid YAML. Both are read. If either has an unsupported version, the whole file is still refused.
+- **An invented event is no longer installed.** `openpulse_data/fixtures/pypi-package-removal` said that `leftpad` was removed from PyPI. The package is still there: the event was sample data and did not say so. No command, default or test used it, and it is deleted.
+- **Every version an OSV advisory lists is kept.** The collector kept only the first 50 of each entry, so a later listed version that no range covers could be reported as not affected. `check` can now report such a version as affected. Bundles written by 0.26.0 or earlier are already cut; run `discover` again.
+- **The bundled Bitnami Spark event is current again.** Its evidence, fetched on 2026-10-07, would have passed the 90-day freshness bound after 5 January 2027. The announcement and both Docker Hub repositories were fetched again on 2026-12-28; the registry still shows the same 936 legacy tags and none under `docker.io/bitnami/spark`. Three statements are corrected: not every old image was to be copied to the legacy repository, `latest` is not one of the 859 version-like tags, and Bitnami recommends its paid images for production rather than requiring them.
+
+### Added
+
+- **`scripts/check_event_age.py`** lists when each bundled event reaches the freshness bound and warns 21 days ahead. It always exits 0. A separate weekly workflow, `event-age`, runs it and fails when an event needs a refresh, so that GitHub notifies a maintainer; it never runs on a pull request.
+
+### Research
+
+- **The registered evaluation keeps the Spark event it was run on,** byte-identical, in `evaluation/frozen_events/`. No published result changes.
+- **The defect re-injection campaign runs again.** Since v0.22.0 `python conformance/mutation.py` stopped at once with "the unmutated baseline already fails", because it counted the 72 documented label differences as failures. It now requires exactly the differences recorded in `conformance/results/matrix.json`, and only of that kind. The result is unchanged: 23 of 23 caught. `--only ID` runs single mutants, and the test suite now runs the baseline and one mutant.
+- **Two records corrected.** The retrospective report has an erratum: the Holm-adjusted p of S2 is 0.0005, not 0.0004, and the conclusion does not change. The publication roadmap now says that fifteen releases, not thirteen, lacked the D16 fix.
+
+## 0.26.0 "Version Ranges Decide" — 2026-12-28
+
+A pinned version that an advisory's version range excludes is no longer reported as affected because the same entry also lists commits, and the bundled events are current again. No evidence-contract version change.
+
+### Upgrade notes
+
+- **Fewer package-only `AFFECTED` results.** A pinned version outside an advisory's version range is now cleared where a `GIT` range in the same entry used to withhold the answer, so a `--fail-on` gate that failed on such a result can pass.
+- **The bundled Bitnami, Django 4.2 and iText events can clear a dependency again.** Their evidence, fetched on 25 and 27 September 2026, had passed the 90-day freshness bound, so unaffected dependencies read `RELATED` or `UNKNOWN`. Every source was fetched again on 2026-12-28.
+
+### Fixed
+
+- **A `GIT` range no longer withholds a version range's answer.** PYSEC records often list the same fix as commits and as versions. The commit range cannot be compared with a version, and it left the whole entry undetermined: `websockets==15.0.1` was reported affected by CVE-2021-33880, fixed in 9.1. An entry with only `GIT` ranges stays undetermined, and so does one with an unknown range type (#436).
+- **Django 4.2 end of support is 7 April 2026, not 30 April.** Django's download page, its 4.2.30 announcement (added as evidence) and endoflife.date all give that date. The event also said that 5.x remains supported; 5.0 and 5.1 have ended.
+- **iText's subscription announcement is dated 2 April 2020, not 4 February.** The page's `04/02/2020` had been read as day first. The excerpts follow the current pages, including the exception for OEM customers.
+
+### Documentation
+
+- **Status wording.** The README and `docs/MCP.md` say that the current releases are not a commercial product and that Ikarus AI Labs, a non-profit initiative, plans separate commercial releases later. Published releases keep their Apache-2.0 licence (#437).
+
+### Research
+
+- **The registered evaluation keeps the events it was run on.** Byte-identical copies are in `evaluation/frozen_events/`, and the replay reads those. No published result changes.
+
+## 0.25.0 "More Lockfiles" — 2026-12-21
+
+Four more lockfile formats for npm and PyPI, a fix for a misread endoflife.date field, and the read-only Community Watch pilot. No evidence-contract version change.
+
+### Upgrade notes
+
+- **Repositories that read PARTIAL may now read COMPLETE.** `uv.lock`, `Pipfile.lock`, `pnpm-lock.yaml` and `yarn.lock` were recognised but not read; their packages are now checked, so a run can report findings, and a `--fail-on` gate can fail, where the file was skipped before.
+- **Fewer, and some new, end-of-support findings.** Lines with `support: true` no longer get one; lines with `support: false` now get one without a date.
+
+### Added
+
+- **Community Watch pilot, Phase 1 (decision 26): `openpulse community-watch assess` and `review`.** A read-only batch over a candidate list a reviewer curates (`owner/name`, why, who, when, category; validated, at most 100). Each repository goes through the same path as `check --github-repo` (inventory at the pinned commit, `discover`, the unchanged verdict model). Every affected or related cause becomes a finding record with a fingerprint over repository, ecosystem, package, fact kind and fact id (the version and commit are recorded, not hashed), stored per run in a private directory the operator chooses; re-runs are idempotent, and a finding gone from a COMPLETE re-inspection becomes `already_fixed`. Each finding is checked against the target's issues, pull requests (Dependabot and Renovate recognised) and published repository advisories: `already_reported`, `remediation_in_progress`, `reported_unresolved`, `new`, or `insufficient_evidence` when a read failed, never `new`. `review` writes a private Markdown report ordered by a review label derived from the existing verdict, coverage and identity fields. Community Watch never writes to GitHub: its client sends GET only, stops at the rate limit and warns about a token with write scopes. It is a separate `community_watch` package that nothing in `core/` imports, so no existing command, default, exit code, contract or research number changes. Not yet run against a real pilot list. Docs: `docs/community-watch/` (`OPERATIONS.md` to run it).
+- **Community Watch: a per-run request budget and content-hashed runs (THREAT_MODEL T7, T11, T13).** `community-watch assess --max-requests N` (default 1000) caps the requests of Community Watch's own GitHub client; once spent it sends nothing more, the remaining existing-report checks are `insufficient_evidence`, later repositories are recorded as failed, and the run and review report say so. Each stored run now carries `content_sha256` over its RFC 8785 canonical form, also kept in the finding index; `review` refuses a run whose content, hash or index entry disagree, and states the result. The hash is not keyed. Nothing outside `community_watch` changes.
+- **`yarn.lock` is read, Yarn Classic (v1) and Berry (v2+) (completes #386; #415, thanks @iannini25).** Each package from the public npm or Yarn registry becomes a checkable npm dependency, npm aliases under the name they point to, and a `yarn.lock` covers the `package.json` beside it. A v1 entry counts only when its `resolved` tarball is that package's on the public registry, so `file:`, `link:`, git, URL and private-registry entries are skipped with their reason instead of being checked as a public package of the same name; its `integrity` digests feed the digest check. Berry workspace links, patches and packages bound to an archive on another host are skipped too. Berry's `checksum` hashes Yarn's own cache archive, not the registry tarball, so Berry entries have no digest to check. The MANIFEST source hash is updated for the edited files; no research number moves.
+- **`Pipfile.lock` is read (part of #386; #405, thanks @iannini25).** Each package pinned with `==` from PyPI in `default` or `develop` becomes a checkable dependency with its sha256 digests. Packages from any other index, unpinned, editable, path or VCS entries are skipped with their reason. Both `https://pypi.org/simple` and the legacy `https://pypi.python.org/simple` count as PyPI; `uv.lock` uses the same check.
+- **`pnpm-lock.yaml` versions 6 and 9 are read (part of #386; #406, thanks @iannini25).** Each package resolved from the public npm registry becomes a checkable dependency with its integrity digests, merged across peer-dependency variants; package names keep their case (`JSONStream`). Workspace links, `file:`, git and tarball-URL entries are skipped with their reason.
+- **`uv.lock` is read (part of #386; #393, thanks @iannini25).** uv's lockfile joins `package-lock.json`, `poetry.lock` and `Cargo.lock`: each package pinned from PyPI becomes a checkable dependency, with its sdist and wheel sha256 digests for the gate's digest check. The project itself (`editable`, `virtual`), `path`, `directory`, `git` and `url` sources, and packages from any index other than `https://pypi.org/simple` (a company index or a mirror, whose names on pypi.org may be other projects) are skipped, each with its reason. A uv.lock is recognised by its `requires-python` or its table-valued `source`, so it is never read as a Cargo.lock. A repository whose only lockfile is `uv.lock` now inspects COMPLETE, and the pre-commit hook gates `uv.lock`.
+
+### Fixed
+
+- **`--lockfile` help names every lockfile it reads.** The help for `check`, `digest`, `warnings`, `attest` and `discover` listed five formats; all five commands read `pnpm-lock.yaml`, `composer.lock` and NuGet `packages.lock.json` too, through the same reader. Help text only.
+- **The inspection scope's `recognised_not_read` now names both lockfiles that cover a `package.json`.** It listed `package.json (without package-lock.json)`, but a `pnpm-lock.yaml` beside a `package.json` has covered it since pnpm lockfiles were read (#406), so a pnpm project looked under-covered on paper while its inspection read COMPLETE. The entry is now `package.json (without package-lock.json or pnpm-lock.yaml)`. Coverage itself is unchanged: it is a label in the scope block, whose items are free strings in the v2.4 contract schema, so no contract version changes. The MANIFEST source hash is updated for the edited file; no research number moves.
+- **`support: true` from endoflife.date means active support is ongoing, not ended.** In the v0 API, `support` is the end of active support and its booleans are inverted against `eol` (the generator emits `support = !eoas`). The change analyst and `reports/lifecycle.py` read `support: true` as "support ended", so current release lines such as React 19, Vue 3.5, Airflow 3.4, Gradle 9, NestJS 12, MySQL 26.10, Redis 8.12, Traefik 3.8 and ZooKeeper 3.9/3.10 got an EOS finding and were listed as SUPPORT-ENDED, including in the December 2026 reports. One reader (`core/endoflife_support.py`) now serves both: `true` is ongoing, `false` is ended with no date, a date is the end day. `support: false` now gives a dateless EOS finding where it gave none. `project_lifecycle` cycles gain an `active_support` field (`active`, `ended`, `unknown`); `status` is unchanged. No frozen case set holds a boolean `support` on a cycle that is not already end of life, so no research number moves; the MANIFEST source hash is updated for the new file.
+- **History keys work on Windows runners whatever their first character.** Git Bash, the `bash` shell on GitHub's Windows runners, rewrites an environment value that starts with `/` into a Windows path before a program sees it. A standard-base64 key starts with `/` about once in 64, so such a key failed with "history key is not base64" (it failed `main`'s CI once). `openpulse history-key generate` now prints URL-safe base64 (no `/` or `+`), and the Action sets `MSYS2_ENV_CONV_EXCL` for the key variables, so keys already stored as secrets keep working too. Existing keys need no change: both alphabets are accepted, and the key id is the same.
+
+## 0.24.1 — 2026-12-09
+
+A patch for the experimental agent attribution interface (v0.24.0), found by its first end-to-end run with SafeAI's exporter. No verdict, exit code, schema or evidence-contract change; no upgrade notes.
+
+### Added
+
+- **The agent interface's first end-to-end run, recorded (Phase 16 item A3).** SafeAI's real `safeai manifest agent-routes` output for a real dependency change (`actions/checkout` pull request 2462; the agent configuration added for the run) was fed to `attest --agent-routes`. The documents both sides wrote are kept byte for byte in `data/fixtures/agent-interface-e2e/` with a README on how they were made, and `tests/test_agent_interface_recorded.py` holds them to the strict reader and the v0.1 schemas. The run is what found the `only_safeai` labelling of `package.json` fixed below.
+
+### Fixed
+
+- **Change evidence: a file SafeAI listed that was not an input to the run is `not_compared`, not `only_safeai` (Phase 16 item A3).** `only_safeai` said OpenPulse found no change in a file it never read. In the first end-to-end run with SafeAI's `safeai manifest agent-routes`, every npm pull request that touched `package.json` would have shown it, since SafeAI lists `package.json` and `attest` reads only the lockfile. Such files are now `not_compared` and named in one `unknowns` entry; `only_safeai` keeps its meaning for an input compared with its base and found unchanged. Schemas unchanged (the value was already in the enum).
+- **`docs/AGENT_ATTRIBUTION_INTERFACE.md` example.** The `attest` command now includes `--event`, without which `attest` refuses to run, and the SafeAI command's line break is restored.
+
+## 0.24.0 "Attributed Changes" — 2026-12-07
+
+Phase 16 (2027 alignment), item A3: the agent-to-dependency attribution interface with SafeAI, experimental (interface 0.1). For a pull request, `attest --change-evidence` (and the Action's `change-evidence`) writes one document listing each dependency the pull request adds or changes, with its verdicts, trust summary, evidence-contract hashes and the trust policy outcome. Given SafeAI's `agent-dependency-routes` document for the same pull request, it also names the agents whose dependency routes cover a changed file. SafeAI's document only labels the evidence: it never changes what is checked, and a stale or foreign one is refused. Two versioned JSON Schemas (`schemas/agent-interface/v0.1/`) define both documents. No verdict, exit code or evidence-contract change. Also: the comparators CI job no longer fails on Maven Central rate limits.
+
+### Added
+
+- **Schemas for the agent-to-dependency attribution interface, v0.1 (Phase 16 item A3, experimental).** `schemas/agent-interface/v0.1/` holds the JSON Schemas (draft 2020-12) for the two documents in `docs/AGENT_ATTRIBUTION_INTERFACE.md`: SafeAI's `agent-dependency-routes` (which agent held which dependency route in a pull request) and OpenPulse's `dependency-change-evidence` (verdicts, trust summary, evidence-contract hashes and the policy outcome for each added or changed dependency). Examples are in `examples/`. Paths and routes refuse `..` and absolute paths; every hash is a fixed-format SHA-256. The verdict, coverage and trust-summary vocabularies are pinned to evidence contract 2.4, and the policy vocabulary to `core/policy_outcome.py`, by tests.
+- **A strict reader for SafeAI's routes document (Phase 16 item A3, step 2).** `core/agent_interface.py` reads `safeai.agent-dependency-routes` 0.1: at most 4 MiB, UTF-8 JSON without duplicate keys or `NaN`, every field checked as the schema defines it (without `jsonschema`, which is not a runtime dependency), and any other version refused by name. `verify_checkout` refuses a document whose files are not the checkout's bytes (a stale or foreign document), and never follows a path out of the checkout. A test holds the reader to the published schema: across 473 mutations of the example, it accepts exactly what the schema accepts. No command uses it yet.
+- **The builder for OpenPulse's evidence document (Phase 16 item A3, step 3).** `build_change_evidence` lists each added or changed dependency (versus the base files, or every one as added when there is no base, which it says) with its relationships, trust summary (null, never clean, when trust checks did not run) and evidence-contract hashes, plus the policy outcome. Per file, it states whether SafeAI's list agrees (`match`, `only_openpulse`, `only_safeai`, `not_compared`). A routes document whose files differ from the checkout, or that is for another repository, pull request or head commit, is refused: no attribution, and the reason is recorded. SafeAI's document never changes which dependencies are listed.
+- **`attest --change-evidence` and the Action's `change-evidence` (Phase 16 item A3, step 4; experimental).** `attest --change-evidence PATH` writes the dependency-change-evidence document for the run; `--agent-routes` gives SafeAI's document, and `--repository`, `--pull-request`, `--base-commit` and `--head-commit` the pull request context. A malformed or unknown-version routes document stops the run before any output; a stale or foreign one is recorded as refused, with a line on stderr. Paths must be repository-relative (run from the repository root). The Action gains the inputs `change-evidence` (off by default) and `agent-routes`, takes the pull request context from the event, and exposes `change-evidence-file`. Compare with the base branch by combining it with `trust: pull-request`. No exit code, contract or SARIF change.
+
+### Fixed
+
+- **The comparators CI job no longer fails on Maven Central rate limits (#379).** `evaluation/comparators/maven/fetch.py` retries HTTP 429, server errors and dropped connections (up to five attempts, honouring `Retry-After`, capped at 60 s), and CI caches the pinned jar by its SHA-256. The jar is still verified by hash whatever arrives.
+
+## 0.23.0 "Not Established" — 2026-12-07
+
+Phase 16 (2027 alignment), item A4. A trust-policy run has three answers, not two: a violation, a pass, or `INSUFFICIENT_EVIDENCE` when something the policy asks about could not be established. `openpulse gate`, `check --policy` and `attest --policy` name the outcome and say why, by reason; SARIF, the job summary, the gate receipt and the GitHub Action carry it. The gate no longer counts a Composer, NuGet or Cargo package as checked when no check exists for it. No exit code changes unless you opt in with `--exit-insufficient`, no verdict changes, and no contract version change.
+
+### Added
+
+- **The gate names a third outcome: insufficient evidence (Phase 16 item A4).** `openpulse gate` used to answer "no violation" or "violation", although sometimes it could establish neither. It now ends with `policy outcome: PASS`, `VIOLATION` or `INSUFFICIENT_EVIDENCE`, with what could not be established counted by reason (`check_not_run`, `budget_spent`, `ecosystem_not_covered`, `file_unreadable`; unpinned entries are listed but do not change it). The gate receipt records the same as `outcome` and `insufficient`, by reason and dependency label only (`receipt_version` 1.1; `--verify-receipt` reads 1.0 and 1.1). Design: `docs/INSUFFICIENT_EVIDENCE.md`. `check --policy` and `attest --policy` print the same line.
+- **The policy outcome in SARIF, the job summary and the Action.** `attest --sarif` adds one `note` per item not established under `openpulse/policy/insufficient-evidence` (never an error, never part of a verdict) and records `policy_outcome` in the run's properties. The job summary gains a "Trust policy outcome" line and a "Trust policy: not established" table. The Action gains the output `policy-outcome` (`PASS`, `VIOLATION`, `INSUFFICIENT_EVIDENCE`, or empty without a policy), from `attest` or, with `gate`, the worst outcome across the gated files. `threshold-breached` is unchanged.
+- **`--exit-insufficient N` (opt-in).** On `gate`, `check` and `attest`: exit `N` (3 is suggested; 0 and 2 are refused) when the policy outcome is `INSUFFICIENT_EVIDENCE`, so CI can branch on "could not establish" without parsing text. A violation, a breached `--fail-on` and failed coverage still exit 1 first, and an unreadable file still exits 2.
+
+### Fixed
+
+- **The gate no longer counts a package as checked when no check exists for it.** Trust and digest checks exist for PyPI and npm only, but `openpulse gate composer.lock Cargo.lock` with a policy reported `gate: passed (5 dependencies, 5 checked, no violation)`. It now says `0 checked, 5 not covered by the policy's checks`, and the outcome is `INSUFFICIENT_EVIDENCE`. The exit code stays 0, so PHP, .NET and Rust gates do not start failing.
+
+### Upgrade notes
+
+- **No exit code changes.** Every existing gate line is unchanged except the pass line in the case above, and one `policy outcome:` line is added on stderr, also by `check --policy` and `attest --policy`. A script that parses a receipt's exact key set or `receipt_version` `1.0` sees two new keys and `1.1`.
+
+## 0.22.0 "Kept Associations" — 2026-11-29
+
+A correctness release. An association is no longer removed on the strength of an identity mapping nobody verified: a heuristic, REVIEW_REQUIRED or UNVERIFIED mapping now leaves the result undetermined (RELATED) instead of clearing it, as TR-2026-01 §5.3 specifies. This changes verdicts; see Upgrade notes. Agent and MCP answers now name the cause behind every verdict. The research-readiness package (`research/`) lands on `main` with a CI job that regenerates every result and fails on any difference. No contract version change.
+
+### Upgrade notes
+
+- **A heuristic identity mapping no longer removes an association (TR-2026-01 D16).** This changes verdicts. A reference resolved to another project only by a heuristic rule, or by a REVIEW_REQUIRED or UNVERIFIED mapping, is now RELATED (undetermined) against an event of any project. It is no longer UNKNOWN ("no association"). The rule is the one TR-2026-01 §5.3 specifies, and it now applies to project-wide and package-scoped events on the image path, and to release lines on the package path. Example: `docker.io/bitnami/postgresql:16` against a project-wide PostgreSQL event. A curated, VERIFIED mapping to another project still means no association. No pair of the evaluation case sets changes.
+
+### Added
+
+- **The research-readiness package (`research/`).** Protocol, threats to validity, labelling guide, scripts, results, tables, figures and a draft manuscript. `python research/scripts/reproduce.py --check` regenerates every output and fails on any difference, or when the committed results came from other source than the tree; a new `research` CI job runs it on Linux and Windows. The AI-panel labelling run in it is a sensitivity check, not independent labels, and the documents say so.
+- **Decision invariants I1–I8** (`conformance/invariants.py`), checked as properties on 12,000 seeded cases. The mutation campaign catches 23 of 23 mutants.
+
+### Fixed
+
+- **Agent and MCP answers carry the cause behind every verdict.** `dependency_status` and `check_dependency_file` listed only causes whose event belongs to the dependency's own project. A verdict could therefore arrive with no cause and no evidence URL: `docker.io/bitnami/redis:7.2` was AFFECTS_ARTIFACT through the `bitnami` event, with an empty `causes` list. Another project's cause is now listed when it is affected or unresolved, or when it is the only support for the verdict. Unrelated clearances are still left out.
+- **The registered analysis no longer adjusts rounded p-values, and no longer calls an empty population valid.** `evaluation/registration.py` passed 4-decimal p-values to Holm's procedure, so the smallest bootstrap p (1/4001) gave a Holm p of 0.0004 instead of 0.0005. A population with no pairs was reported `valid: true`. The H1 rule text now states the absolute rule that REGISTRATION.md registers.
+
 ## 0.21.0 "Your Dependencies, Watched" — 2026-11-12
 
 Phase 15 (M6): the v0.20.0 change checks reach the dependencies a project actually uses, and a scheduled run remembers what it saw. `check`, `attest` and the Action read the registry for each npm and PyPI dependency in your own files and observe the repositories they name; the Action keeps its history between runs and audits it on restore; a run says which detections are new since the last one, and can send them to a webhook or one issue. Everything new is opt-in, and a first run is a starting point, never a list of news. No contract version change. Composer and NuGet lockfiles are read (part of #153).

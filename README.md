@@ -15,9 +15,10 @@ OpenPulse is the **Software Ecosystem Evidence Plane** of the [Ikarus AI Labs re
 OpenPulse is **academic research software**. It is developed by [Ikarus AI Labs](https://ikaruslabs.net), a non-profit research initiative based in Cambridge, UK. It is one of three research instruments in the programme [Evidence-Based Assurance for AI-Mediated Software Change](https://ikaruslabs.net/research), alongside [SafeAI](https://github.com/IkarusAILabs/SafeAI) and HaltAI ([project page](https://ikaruslabs.net/openpulse)).
 
 - **What it is.** A working implementation built to study one question: what evidence should exist before a dependency is reported as affected, as not affected, or as trustworthy enough to add? The technical report [TR-2026-01](papers/tr-2026-01/OpenPulse-TR-2026-01.pdf) describes its decision model and an audit of release v0.8.0.
-- **What it is not.** It is not a commercial product or a certified security control.
+- **What it is not.** The current releases are not a commercial product, and OpenPulse is not a certified security control.
   - Evidence and coverage remain bounded. The report and [Known limits](#known-limits) list them.
-  - Nothing beyond the Apache-2.0 licence is offered: no warranty and no service level.
+  - Nothing beyond the Apache-2.0 licence is offered today: no warranty and no service level.
+  - Ikarus AI Labs plans separate commercial releases later. Published releases keep their Apache-2.0 licence.
   - Review a verdict before acting on it. *Related* does not mean affected, *unknown* does not mean not affected, and no finding does not mean safe.
 - **How to read its claims.** The programme separates what is *established* (backed by published or reproducible evidence) from what is *observed* in the current implementation and what is still a *hypothesis*. The report's retrospective study is exploratory. Its prospective, independently labelled evaluation has not yet been run.
 - **Collaboration.** We welcome independent replication, annotation and evaluation. The evaluation protocol is open ([`evaluation/REGISTRATION.md`](evaluation/REGISTRATION.md)). Contact us through [ikaruslabs.net](https://ikaruslabs.net).
@@ -46,10 +47,12 @@ What makes the evidence usable:
 
 ## Get started
 
+**New to OpenPulse?** [Check your project's dependencies in 10 minutes](docs/GETTING_STARTED.md) walks through one example check and how to read it.
+
 **For AI coding agents.** `openpulse mcp` is an [MCP](https://modelcontextprotocol.io) server, so Claude Code, Cursor, Copilot and other clients can ask before they change a dependency:
 
 ```bash
-pip install "ikarus-openpulse[mcp] @ git+https://github.com/IkarusAILabs/OpenPulse@v0.21.0"
+pip install "ikarus-openpulse[mcp] @ git+https://github.com/IkarusAILabs/OpenPulse@v0.26.0"
 claude mcp add openpulse -- openpulse mcp      # Claude Code
 ```
 
@@ -91,7 +94,7 @@ permissions:
 steps:
   - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
     with: {persist-credentials: false}
-  - uses: IkarusAILabs/OpenPulse@<full-commit-sha> # v0.21.0
+  - uses: IkarusAILabs/OpenPulse@<full-commit-sha> # v0.26.0
     with:
       manifest: requirements.txt
       fail-on: action        # fail only on ACTION/CRITICAL upstream findings
@@ -157,7 +160,7 @@ How OpenPulse answers *"does it affect us?"*:
 
 - **Evidence-gated events.** Every event carries source URLs, announcement and effective dates, and a confidence level (`CONFIRMED`, `CORROBORATED`, `EMERGING`, `UNVERIFIED`). A source counts as official only when its host is on the project's allowlist, and sources sharing a registrable domain count once. `UNVERIFIED` can never produce an `ACTION`.
 - **Identity before impact.** `docker.io/bitnami/redis` and `docker.io/redis` are different projects, so a Bitnami distribution event alerts Bitnami users without false-alarming upstream Redis users. Untrusted identity mappings cap the verdict.
-- **Your exact versions.** Watchlists, CycloneDX and SPDX SBOMs, image lists, `package-lock.json`, `poetry.lock` and `Cargo.lock`, `requirements.txt` and its variants (`requirements-dev.txt`, `requirements/*.txt`, `constraints.txt`, in repositories), `pyproject.toml`, `pom.xml`, `go.mod`, `Cargo.toml`, and whole GitHub repositories (commit- and blob-pinned, with stated inspection coverage) all go through one verdict engine.
+- **Your exact versions.** Watchlists, CycloneDX and SPDX SBOMs, image lists, lockfiles (`package-lock.json`, `poetry.lock`, `uv.lock`, `Cargo.lock`, `Pipfile.lock`, `pnpm-lock.yaml`, `yarn.lock`, `composer.lock`, or `packages.lock.json`), `requirements.txt` and its variants (`requirements-dev.txt`, `requirements/*.txt`, `constraints.txt`, in repositories), `pyproject.toml`, `pom.xml`, `go.mod`, `Cargo.toml`, and whole GitHub repositories (commit- and blob-pinned, with stated inspection coverage) all go through one verdict engine.
 - **Early warning.** `digest` and `warnings` list upcoming deadlines; scheduled `check --webhook` posts each new alert once, with retries and signed posts ([`docs/SCHEDULED_CHECKS.md`](docs/SCHEDULED_CHECKS.md)). A detection ledger records when OpenPulse first saw each change, so lead time can be measured. With a history key the ledger is tamper-evident ([`docs/KEYED_INTEGRITY.md`](docs/KEYED_INTEGRITY.md)).
 - **Discovery.** `openpulse discover` probes the repositories and images your files name, and `observe` and `sweep` diff registry observations, turning moves, archives and removed tags into events.
 
@@ -185,7 +188,7 @@ How OpenPulse answers *"does it affect us?"*:
 
 - **Ecosystems.** Trust checks cover PyPI and npm. Upstream-change verdicts cover the formats listed above; Maven, Go and Cargo entries get verdicts but no trust checks.
 - **Exact pins only.** Unpinned entries (`flask>=2`) are never range-guessed: they are listed as not checked. Gate the lockfile.
-- **Curated events.** Upstream-change verdicts are as good as the events supplied: seven curated reference events ship in `data/fixtures/`, plus what `discover` and `sweep` find. The catalog covers 107 projects.
+- **Curated events.** Upstream-change verdicts are as good as the events supplied: six curated reference events ship in `data/fixtures/`, plus what `discover` and `sweep` find. The catalog covers 107 projects.
 - **Live sources.** Checks depend on OSV, the registries and the GitHub API. Without `GITHUB_TOKEN`, GitHub allows 60 requests an hour, so GitHub-backed checks may be not performed on large runs; the gate then fails unless the policy says `unchecked: pass`.
 - **Advice versus enforcement.** MCP answers are advice an agent can ignore; only a policy in a gate or CI enforces. A pre-commit hook can be skipped locally, so run the gate in CI as a required check.
 - **Distribution.** Not yet on PyPI: install from a pinned release tag. Releases are built and attested in CI (`gh attestation verify <file> --repo IkarusAILabs/OpenPulse`).
@@ -203,6 +206,42 @@ The full list, including what an attacker with write access to local history can
 - **Quality:** more than 2,100 offline tests (count reported by CI), `ruff` clean, CI on Linux and Windows with CodeQL, pip-audit, a lock-drift check, a deterministic SBOM and a secret tripwire. Every install is hash-checked against complete locks.
 
 ## What's new
+
+**v0.26.0 "Version Ranges Decide":** fewer dependencies reported as affected by advisories that were already fixed.
+
+- **Verdict change:** when an advisory lists the same fix as commits and as versions, the version range decides. `websockets==15.0.1` is no longer reported affected by CVE-2021-33880, fixed in 9.1. A `--fail-on` gate that failed on such a result can now pass.
+- **Measured:** on four public Python lockfiles (1,037 pinned dependencies), results reported as affected fell from 106 to 20. All 18 that OSV's version query confirms are kept.
+- **Unchanged:** an advisory that lists only commits stays undetermined.
+- **Bundled events refreshed:** the Bitnami, Django 4.2 and iText events had passed the 90-day freshness limit and can clear a dependency again. The Django 4.2 end-of-support date is corrected to 7 April 2026.
+
+**v0.25.0 "More Lockfiles":** four more lockfile formats, and a lifecycle misreading fixed.
+
+- **New readers:** `uv.lock`, `Pipfile.lock`, `pnpm-lock.yaml` (versions 6 and 9) and `yarn.lock` (v1 and Berry). Local, git and private-registry entries are skipped with a reason where the lockfile shows them, never checked as a public package of the same name.
+- **Active support read correctly:** endoflife.date's `support: true` means support is ongoing. Current lines such as React 19 are no longer reported as support ended.
+- **Community Watch pilot:** `openpulse community-watch` assesses a curated list of repositories, read-only, into a private report. Not yet run on a real list.
+- **New guide:** [a first check in 10 minutes](docs/GETTING_STARTED.md).
+
+**v0.24.1:** in the change evidence, a file SafeAI lists that `attest` did not read (such as `package.json` beside its lockfile) is `not_compared`, no longer `only_safeai`; the first end-to-end run with SafeAI is recorded as a test.
+
+**v0.24.0 "Attributed Changes":** what an agent's pull request changed in your dependencies, as evidence SafeAI can read (experimental).
+
+- **One document per pull request:** `attest --change-evidence` lists each added or changed dependency with its verdicts, trust summary, contract hashes and the policy outcome.
+- **Attribution with SafeAI:** given SafeAI's routes document, it names the agents whose dependency routes cover a changed file. That document never changes what is checked, and a stale or foreign one is refused.
+- **In the Action:** `change-evidence: on`, `agent-routes`, and the output `change-evidence-file`.
+- **Versioned schemas:** `schemas/agent-interface/v0.1/`, the same in SafeAI.
+
+**v0.23.0 "Not Established":** a policy run says when it could not tell.
+
+- **A third outcome:** `gate`, `check --policy` and `attest --policy` end with `policy outcome: PASS`, `VIOLATION` or `INSUFFICIENT_EVIDENCE`, and name each thing not established by reason (a source that did not answer, a spent budget, an ecosystem the checks do not cover, an unreadable file).
+- **No overstated pass:** the gate no longer counts a Composer, NuGet or Cargo package as checked when no trust or digest check exists for it.
+- **Opt-in exit code:** `--exit-insufficient 3` lets CI tell "could not establish" from a violation. Without it, no exit code changes.
+- **Everywhere it is reported:** SARIF notes, the job summary, gate receipt 1.1 and the Action's `policy-outcome` output.
+
+**v0.22.0 "Kept Associations":** an association is kept until a verified mapping says otherwise.
+
+- **Verdict change:** a heuristic or unreviewed identity mapping no longer clears an association. `docker.io/bitnami/postgresql:16` against a project-wide PostgreSQL event is now RELATED (undetermined), not UNKNOWN. A curated, VERIFIED mapping still clears it.
+- **Agents get the reason:** `dependency_status` and `check_dependency_file` list the cause and its evidence behind every verdict, including a cause from another project when it is what the verdict rests on.
+- **Research package:** `research/` regenerates every result, table and figure, and CI fails on any difference.
 
 **v0.21.0 "Your Dependencies, Watched":** the change checks for your own dependencies, on a schedule, told once.
 
@@ -312,7 +351,7 @@ Verdict commands bound evidence age: a NOT_AFFECTED needs evidence fetched withi
 
 <img width="1552" height="832" alt="OpenPulse report summary" src="https://github.com/user-attachments/assets/a1bcbf0d-c842-4c84-9060-5e4095fb2ba5" />
 
-OpenPulse publishes a monthly intelligence briefing and a lifecycle posture report over its catalog. Each edition is published at **[openpulse.ikaruslabs.net](https://openpulse.ikaruslabs.net/)**, and the reports `openpulse report` generated are kept in [`reports/`](reports/) (September to November 2026). The site presents the output of this research instrument: it is not a service, and the limits in [Research status](#research-status) and [Known limits](#known-limits) apply to it. They read like security intelligence, not database exports: ranked findings with evidence confidence, scope, timing and a recommended investigation, never claims about your environment without your dependency list. `report --metadata-out` writes a machine-readable sidecar for web frontends.
+OpenPulse publishes a monthly intelligence briefing and a lifecycle posture report over its catalog. Each edition is published at **[openpulse.ikaruslabs.net](https://openpulse.ikaruslabs.net/)**, and the reports `openpulse report` generated are kept in [`reports/`](reports/) (September to December 2026). The site presents the output of this research instrument: it is not a service, and the limits in [Research status](#research-status) and [Known limits](#known-limits) apply to it. They read like security intelligence, not database exports: ranked findings with evidence confidence, scope, timing and a recommended investigation, never claims about your environment without your dependency list. `report --metadata-out` writes a machine-readable sidecar for web frontends.
 
 ## Repo layout
 
@@ -339,6 +378,7 @@ tests/              # offline tests (no network in CI)
 
 | Doc | Content |
 |---|---|
+| [`docs/GETTING_STARTED.md`](docs/GETTING_STARTED.md) | A first check in 10 minutes: install, run the example, read the result, check your own project |
 | [`docs/MCP.md`](docs/MCP.md) | OpenPulse for AI coding agents: setup per client, tools, the trust block, security model |
 | [`docs/TRUST_POLICY.md`](docs/TRUST_POLICY.md) | Trust policy, `openpulse gate`, pre-commit, bypass routes |
 | [`docs/GITHUB_ACTION.md`](docs/GITHUB_ACTION.md) | The GitHub Action: inputs, permissions, SARIF levels, workflows |
@@ -389,15 +429,12 @@ Found a vulnerability, including an input that makes OpenPulse confidently wrong
 
 ## Contributors
 
-Thank you to everyone moving OpenPulse forward:
+Thank you to everyone moving OpenPulse forward. This list names contributors with three or more merged pull requests; work by other contributors is in the [merged pull requests](https://github.com/IkarusAILabs/OpenPulse/pulls?q=is%3Apr+is%3Amerged).
 
-- **[@wufangyong973](https://github.com/wufangyong973)** — grew the canonical project catalog toward OpenPulse 100 (Airflow, Spark, MinIO, Celery, ZooKeeper) in [#11](https://github.com/IkarusAILabs/OpenPulse/pull/11). First of many.
-- **[@DYNOSuprovo](https://github.com/DYNOSuprovo)** — ASCII-marker fallback for `openpulse check` on non-UTF-8 consoles in [#14](https://github.com/IkarusAILabs/OpenPulse/pull/14) (merged via [#17](https://github.com/IkarusAILabs/OpenPulse/pull/17)).
 - **[@choksi2212](https://github.com/choksi2212)** — 28 merged pull requests. The first six: Unicode fallback for every CLI command ([#21](https://github.com/IkarusAILabs/OpenPulse/pull/21)), OSV live wiring ([#22](https://github.com/IkarusAILabs/OpenPulse/pull/22)), catalog identity metadata for forks/renames/ecosystem mappings ([#23](https://github.com/IkarusAILabs/OpenPulse/pull/23)), intelligence-semantics documentation ([#24](https://github.com/IkarusAILabs/OpenPulse/pull/24)), SBOM artifact upload ([#25](https://github.com/IkarusAILabs/OpenPulse/pull/25)), and the Windows CI runner ([#26](https://github.com/IkarusAILabs/OpenPulse/pull/26)). Then much of the early core: the SBOM, SPDX, lockfile, manifest and image-inventory readers ([#43](https://github.com/IkarusAILabs/OpenPulse/pull/43), [#56](https://github.com/IkarusAILabs/OpenPulse/pull/56), [#58](https://github.com/IkarusAILabs/OpenPulse/pull/58), [#59](https://github.com/IkarusAILabs/OpenPulse/pull/59), [#69](https://github.com/IkarusAILabs/OpenPulse/pull/69)), the detection ledger ([#44](https://github.com/IkarusAILabs/OpenPulse/pull/44)), the evidence contract's first schema and v1 ([#60](https://github.com/IkarusAILabs/OpenPulse/pull/60), [#70](https://github.com/IkarusAILabs/OpenPulse/pull/70)), the alert digest and the warning deadline engine ([#71](https://github.com/IkarusAILabs/OpenPulse/pull/71), [#73](https://github.com/IkarusAILabs/OpenPulse/pull/73)), registry tag fixes ([#35](https://github.com/IkarusAILabs/OpenPulse/pull/35), [#38](https://github.com/IkarusAILabs/OpenPulse/pull/38)), version scopes bound to the event's project ([#42](https://github.com/IkarusAILabs/OpenPulse/pull/42)), and the golden EOL and ownership-move scenarios ([#54](https://github.com/IkarusAILabs/OpenPulse/pull/54), [#55](https://github.com/IkarusAILabs/OpenPulse/pull/55), [#68](https://github.com/IkarusAILabs/OpenPulse/pull/68), [#72](https://github.com/IkarusAILabs/OpenPulse/pull/72), [#84](https://github.com/IkarusAILabs/OpenPulse/pull/84), [#85](https://github.com/IkarusAILabs/OpenPulse/pull/85)).
 - **[@arin30](https://github.com/arin30)** — GitHub tokens kept out of process arguments ([#122](https://github.com/IkarusAILabs/OpenPulse/pull/122)), Poetry locks read as Poetry writes them ([#319](https://github.com/IkarusAILabs/OpenPulse/pull/319)), and npm aliases checked under their registry name ([#320](https://github.com/IkarusAILabs/OpenPulse/pull/320)).
 - **[@chiragjangiir](https://github.com/chiragjangiir)** — `python -m cli` for MCP clients ([#146](https://github.com/IkarusAILabs/OpenPulse/pull/146)), a valid deterministic CycloneDX `serialNumber` ([#147](https://github.com/IkarusAILabs/OpenPulse/pull/147)), one shared decorator for the GitHub token options ([#149](https://github.com/IkarusAILabs/OpenPulse/pull/149)), and the Composer and NuGet lockfile readers ([#343](https://github.com/IkarusAILabs/OpenPulse/pull/343)).
-- **[@Tejas5405](https://github.com/Tejas5405)** — the shared parser cap for repository blobs ([#148](https://github.com/IkarusAILabs/OpenPulse/pull/148), completed in [#220](https://github.com/IkarusAILabs/OpenPulse/pull/220)).
-- **[@SatriaBagusNurhadianto](https://github.com/SatriaBagusNurhadianto)** — catalog alias and Docker-image collisions fail loudly ([#151](https://github.com/IkarusAILabs/OpenPulse/pull/151), completed in [#219](https://github.com/IkarusAILabs/OpenPulse/pull/219)).
+- **[@iannini25](https://github.com/iannini25)** — the `uv.lock`, `Pipfile.lock`, `pnpm-lock.yaml` (versions 6 and 9) and `yarn.lock` (v1 and Berry) readers ([#393](https://github.com/IkarusAILabs/OpenPulse/pull/393), [#405](https://github.com/IkarusAILabs/OpenPulse/pull/405), [#406](https://github.com/IkarusAILabs/OpenPulse/pull/406), [#415](https://github.com/IkarusAILabs/OpenPulse/pull/415)), the revision of the SBOM lifecycle design note that keeps active support apart from end of support ([#404](https://github.com/IkarusAILabs/OpenPulse/pull/404)), and the Phase 16 A6 status update ([#414](https://github.com/IkarusAILabs/OpenPulse/pull/414)).
 
 ## License
 

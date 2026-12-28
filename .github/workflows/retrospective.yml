@@ -40,11 +40,11 @@ jobs:
           cd evaluation/retrospective/cases && sha256sum -c retro-2026-11.json.sha256
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with: {python-version: '3.11'}
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: {node-version: '24.22.0'}
-      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with: {go-version-file: evaluation/comparators/go/go.mod, cache: false}
-      - uses: actions/setup-java@77dd5b2ce225ea11469928ac317850245a74ae78 # v6.2.0
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with: {distribution: temurin, java-version: '25'}
       - run: python -m pip install --require-hashes -r requirements.lock && python -m pip install --no-deps -e .
       - run: npm ci
@@ -52,6 +52,12 @@ jobs:
         env: {npm_config_ignore_scripts: 'true'}
       - run: go build -mod=readonly -trimpath -o bridge .
         working-directory: evaluation/comparators/go
+      # The pinned jar, cached by its SHA-256 so most runs never ask Maven
+      # Central (which rate-limits runners); fetch.py verifies a restored jar too.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: evaluation/comparators/maven/lib
+          key: maven-artifact-3.9.16-54cc1c1ef932e3d4a903352111b42b4d3c3ed8e7a1d0de73b625309d9c3ad3e8
       - run: python evaluation/comparators/maven/fetch.py
       - run: python evaluation/run.py --require-comparators --cases evaluation/retrospective/cases/retro-2026-11.json 2>&1 | tee "$RUNNER_TEMP/run.log"
       # Discovery (DESIGN §8): live collectors with the job's read-only token.

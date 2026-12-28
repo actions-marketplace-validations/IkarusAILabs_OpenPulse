@@ -248,7 +248,7 @@ Minor, additive. `inspection_coverage` has a required `scope`: what the reposito
 |---|---|
 | `repository`, `ref`, `commit` | The repository, the branch read, and the commit every file was read at |
 | `file_patterns` | The dependency file names and patterns that were read (`requirements.txt`, `requirements*.txt`, `*.csproj`, ...) |
-| `recognised_not_read` | Dependency file names recognised but not read (`yarn.lock`, `uv.lock`, ...); each one present makes coverage PARTIAL |
+| `recognised_not_read` | Dependency file names recognised but not read (for example, `bun.lock` and `gradle.lockfile`). Each one present makes coverage PARTIAL, unless a lockfile beside it covers it (a `Pipfile` with its `Pipfile.lock`, a `package.json` with its `package-lock.json`, `pnpm-lock.yaml` or `yarn.lock`). |
 | `skipped_directories` | `[{directory, files}]`: directories not searched (`node_modules`, `vendor`, hidden directories, ...) and how many files each held, most first. At most 50 are named; `directory: null` sums the rest and any name outside `[A-Za-z0-9._-]` |
 | `tree_entries` | Entries in the repository tree |
 | `limits` | `max_tree_entries`, `max_files`, `max_file_bytes`, `max_total_bytes` |
@@ -273,7 +273,9 @@ goes to stderr, so stdout is always exactly the documents. `--event`
 is repeatable, and all five dependency sources (`--watchlist`,
 `--sbom`, `--spdx`, `--images`, `--lockfile`) compose with each other
 exactly as in `openpulse check`. `--raw-bundle-dir` enables the
-security-correlation stream the same way check does. `--trust` also
+security-correlation stream the same way check does; a package the folder
+has no advisory answer for is named on stderr and in SARIF, and fails
+`--fail-on`, but the contract itself does not record it. `--trust` also
 checks each PyPI and npm dependency once per run (live lookups, at most
 4 per dependency and 2000 per run) and records the result in every
 contract's `trust_assurance`; `--private-names` names the private-name

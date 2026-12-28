@@ -84,11 +84,11 @@ def test_a_package_json_the_lockfile_does_not_list_is_not_inspected(monkeypatch)
     assert inspection.coverage == COVERAGE_PARTIAL
     assert inspection.coverage_reasons == [
         "tools/script/package.json: dependency file not supported; its dependencies were not "
-        "inspected (no package-lock.json beside it)"
+        "inspected (no package-lock.json, pnpm-lock.yaml or yarn.lock beside it)"
     ]
 
 
-def test_pnpm_workspaces_are_listed_as_not_inspected(monkeypatch):
+def test_malformed_pnpm_workspace_lock_keeps_coverage_partial(monkeypatch):
     inspection = _inspect(
         monkeypatch,
         {
@@ -100,11 +100,15 @@ def test_pnpm_workspaces_are_listed_as_not_inspected(monkeypatch):
     )
 
     assert inspection.coverage == COVERAGE_PARTIAL
-    for path in ("pnpm-lock.yaml", "package.json", "packages/api/package.json"):
-        assert any(
-            r.startswith(f"{path}: dependency file not supported")
-            for r in (inspection.coverage_reasons)
-        ), path
+    assert any(
+        reason.startswith("pnpm-lock.yaml:")
+        and "missing its dependency or settings mappings" in reason
+        for reason in inspection.coverage_reasons
+    )
+    assert any(
+        reason.startswith("packages/api/package.json: dependency file not supported")
+        for reason in inspection.coverage_reasons
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -184,20 +188,21 @@ def test_poetry_projects_in_subdirectories_are_read(monkeypatch):
     assert [(n, v) for n, v, _p in _found(inspection)] == [("django", "4.2")]
 
 
-def test_uv_projects_in_subdirectories_are_listed_as_not_inspected(monkeypatch):
+def test_uv_projects_in_subdirectories_are_read(monkeypatch):
     inspection = _inspect(
         monkeypatch,
         {
             "services/api/pyproject.toml": '[project]\nname = "api"\ndependencies = []\n',
-            "services/api/uv.lock": "version = 1\n",
+            "services/api/uv.lock": (
+                'version = 1\nrequires-python = ">=3.11"\n\n'
+                '[[package]]\nname = "requests"\nversion = "2.32.0"\n'
+                'source = { registry = "https://pypi.org/simple" }\n'
+            ),
         },
     )
 
-    assert inspection.coverage == COVERAGE_PARTIAL
-    assert any(
-        r.startswith("services/api/uv.lock: dependency file not supported")
-        for r in (inspection.coverage_reasons)
-    )
+    assert not any(r.startswith("services/api/uv.lock") for r in inspection.coverage_reasons)
+    assert "requests" in {d["package"] for d in inspection.dependencies}
 
 
 # ---------------------------------------------------------------------------

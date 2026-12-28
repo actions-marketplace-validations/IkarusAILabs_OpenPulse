@@ -616,7 +616,7 @@ class TestUnsupportedDependencyFiles:
     def test_reported_case_is_partial_not_complete(self, monkeypatch):
         inspection = self._inspect(
             monkeypatch,
-            ["requirements.txt", "yarn.lock", "uv.lock", "requirements-dev.txt"],
+            ["requirements.txt", "gradle.lockfile", "bun.lock", "requirements-dev.txt"],
             blobs={
                 "requirements.txt": "requests==2.32.0\n",
                 "requirements-dev.txt": "-r requirements.txt\npytest==8.0\n",
@@ -624,7 +624,7 @@ class TestUnsupportedDependencyFiles:
         )
 
         assert inspection.coverage == COVERAGE_PARTIAL
-        for name in ("yarn.lock", "uv.lock"):
+        for name in ("gradle.lockfile", "bun.lock"):
             assert any(
                 r.startswith(f"{name}: dependency file not supported")
                 for r in inspection.coverage_reasons
@@ -634,14 +634,41 @@ class TestUnsupportedDependencyFiles:
         assert sorted(d["package"] for d in inspection.dependencies) == ["pytest", "requests"]
         assert inspection.dependencies[0]["inspection_coverage"] == COVERAGE_PARTIAL
 
+    def test_a_repo_whose_only_lockfile_is_uv_lock_is_complete(self, monkeypatch):
+        with open("data/fixtures/lockfiles/uv.lock", encoding="utf-8") as f:
+            lock = f.read()
+        inspection = self._inspect(monkeypatch, ["uv.lock"], blobs={"uv.lock": lock})
+
+        assert inspection.coverage == COVERAGE_COMPLETE
+        assert sorted(d["package"] for d in inspection.dependencies) == ["celery", "django"]
+
+    @pytest.mark.parametrize("paths", [["Pipfile.lock"], ["Pipfile", "Pipfile.lock"]])
+    def test_pipfile_lock_repository_is_complete(self, monkeypatch, paths):
+        with open("data/fixtures/lockfiles/Pipfile.lock", encoding="utf-8") as f:
+            lock = f.read()
+        inspection = self._inspect(monkeypatch, paths, blobs={"Pipfile.lock": lock})
+
+        assert inspection.coverage == COVERAGE_COMPLETE
+        assert sorted(d["package"] for d in inspection.dependencies) == ["pytest", "requests"]
+
+    @pytest.mark.parametrize("paths", [["pnpm-lock.yaml"], ["package.json", "pnpm-lock.yaml"]])
+    def test_pnpm_lock_repository_is_complete(self, monkeypatch, paths):
+        lock = (
+            "lockfileVersion: '9.0'\n"
+            "packages:\n"
+            "  is-number@7.0.0:\n"
+            "    resolution: {integrity: sha512-digest}\n"
+        )
+        inspection = self._inspect(monkeypatch, paths, blobs={"pnpm-lock.yaml": lock})
+        assert inspection.coverage == COVERAGE_COMPLETE
+        assert [(d["package"], d["version"]) for d in inspection.dependencies] == [
+            ("is-number", "7.0.0"),
+        ]
+
     @pytest.mark.parametrize(
         "path",
         [
-            "yarn.lock",
-            "pnpm-lock.yaml",
-            "uv.lock",
             "Pipfile",
-            "Pipfile.lock",
             "bun.lock",
             "bun.lockb",
             "gradle.lockfile",
@@ -672,6 +699,21 @@ class TestUnsupportedDependencyFiles:
 
         assert inspection.coverage == COVERAGE_COMPLETE
         assert not inspection.coverage_reasons
+
+    def test_package_json_beside_yarn_lock_is_covered(self, monkeypatch):
+        with open("data/fixtures/lockfiles/yarn-berry.lock", encoding="utf-8") as f:
+            lock = f.read()
+        inspection = self._inspect(
+            monkeypatch,
+            ["web/package.json", "web/yarn.lock"],
+            blobs={"web/yarn.lock": lock},
+        )
+
+        assert inspection.coverage == COVERAGE_COMPLETE
+        assert sorted((d["package"], d["version"]) for d in inspection.dependencies) == [
+            ("@scope/pkg", "1.2.3"),
+            ("lodash", "4.17.21"),
+        ]
 
     def test_package_lock_elsewhere_does_not_cover_package_json(self, monkeypatch):
         inspection = self._inspect(monkeypatch, ["package-lock.json", "web/package.json"])

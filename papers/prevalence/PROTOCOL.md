@@ -174,4 +174,42 @@ paper.
 
 ## Amendment log
 
-_None yet._
+**1. 2026-12-10, before any rating: the independent rater may rate a
+subsample.** RATING_GUIDE.md asks for two raters per item, at least one
+not the author. An independent rater may now rate either every item or a
+random 40% of each task (and, in Task B, of each arm: matched and
+unmatched), drawn with the frozen seed after every other draw, so the
+items and their order are unchanged (`subsample` in
+`data/rating/items.jsonl`: Task A 83 of 208, Task B 79 of 197). The
+author rates every item. Where the independent rater takes the
+subsample, Cohen's κ and the proportions the paper reports as validated
+come from the doubly rated items only, with Wilson 95% intervals; the
+author's ratings of the other items are reported as the author's, as a
+consistency check (§6), never as independent. The paper says which
+option the rater took. *Reason:* a volunteer's time; a fixed random
+subsample keeps the estimate unbiased at the cost of wider intervals.
+
+**2. 2026-12-21, before any rating: two raters settle disagreements by
+discussion; there is no third rater.** RATING_GUIDE.md sends each
+disagreement to a third rater. Instead, the two raters (the author and
+one rater who is not the author) proceed as follows:
+
+1. Each rates alone and hands in a complete sheet. Neither sees the
+   other's answers before both sheets are in. The original sheets are kept
+   unchanged and published with the paper.
+2. Cohen's κ is computed from the original sheets, before any discussion.
+3. The raters discuss each disagreement using only the item page and the
+   rating guide. The agreed answer is recorded with both original answers
+   and a one-line reason.
+4. If they do not agree, the item is recorded as *unresolved*. It is
+   counted and reported, and nobody decides it alone.
+5. Every proportion based on agreed answers is also reported from the
+   independent rater's original answers alone, so a reader can see
+   whether the discussion moved it.
+
+The paper states that one of the two raters is the author and that no
+third person adjudicated. The answers, items and task rules are unchanged,
+and RATING_GUIDE.md keeps its frozen text; this amendment replaces only
+the second sentence of its *Agreement* section. *Reason:* no third rater
+is available. The author may influence a discussion, which steps 2, 4 and
+5 make visible but do not remove.

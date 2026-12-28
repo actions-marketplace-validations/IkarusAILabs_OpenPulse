@@ -112,6 +112,10 @@ SUPPORTED_LOCKFILES = {
     "composer.lock",
     "packages.lock.json",
     "go.sum",
+    "uv.lock",
+    "Pipfile.lock",
+    "pnpm-lock.yaml",
+    "yarn.lock",
 }
 
 SUPPORTED_SBOMS = {
@@ -131,11 +135,7 @@ SUPPORTED_INVENTORIES = {
 # each one as a skip reason so coverage degrades to PARTIAL instead of a
 # repository built on them reading COMPLETE (unknown stays unknown).
 UNSUPPORTED_DEPENDENCY_FILES = {
-    "yarn.lock",
-    "pnpm-lock.yaml",
-    "uv.lock",
     "Pipfile",
-    "Pipfile.lock",
     "bun.lock",
     "bun.lockb",
     "gradle.lockfile",
@@ -598,11 +598,11 @@ def _include_target(path: str, target: str) -> str | None:
     return resolved if _safe_repo_path(resolved) else None
 
 
-def _unsupported_reason(path: str, npm_lock_dirs: set[str]) -> str | None:
+def _unsupported_reason(path: str, node_lock_dirs: set[str]) -> str | None:
     """Why a recognised but unreadable dependency file was not inspected.
 
     Returns None for files that are not dependency files. ``package.json``
-    is read through the ``package-lock.json`` beside it, so it is only
+    is read through the npm, pnpm or Yarn lockfile beside it, so it is only
     reported when that lockfile is absent. Requirements variants are read
     (v0.18.0 S2) and never reach here.
     """
@@ -610,9 +610,12 @@ def _unsupported_reason(path: str, npm_lock_dirs: set[str]) -> str | None:
     if filename in UNSUPPORTED_DEPENDENCY_FILES:
         return f"{path}: {UNSUPPORTED_REASON}"
     if filename == "package.json":
-        if directory in npm_lock_dirs:
+        if directory in node_lock_dirs:
             return None
-        return f"{path}: {UNSUPPORTED_REASON} (no package-lock.json beside it)"
+        return (
+            f"{path}: {UNSUPPORTED_REASON} "
+            "(no package-lock.json, pnpm-lock.yaml or yarn.lock beside it)"
+        )
     return None
 
 
@@ -689,10 +692,17 @@ def discover_dependency_files(
         for e in entries
         if e.get("type") == "blob" and e.get("path", "").rpartition("/")[2] == "package-lock.json"
     }
-    composer_lock_dirs = {
+    node_lock_dirs = npm_lock_dirs | {
         e.get("path", "").rpartition("/")[0]
         for e in entries
-        if e.get("type") == "blob" and e.get("path", "").rpartition("/")[2] == "composer.lock"
+        if e.get("type") == "blob"
+        and e.get("path", "").rpartition("/")[2] in {"pnpm-lock.yaml", "yarn.lock"}
+    }
+    paired_lockfiles = {
+        e.get("path", "")
+        for e in entries
+        if e.get("type") == "blob"
+        and e.get("path", "").rpartition("/")[2] in {"composer.lock", "Pipfile.lock"}
     }
 
     for entry in entries:
@@ -710,15 +720,15 @@ def discover_dependency_files(
             continue
 
         filename = parts[-1]
-        if filename == "composer.json" and "/".join(parts[:-1]) in composer_lock_dirs:
-            # Covered by the composer.lock beside it: reading the manifest
-            # instead would report the same packages as range declarations.
+        companion = {"composer.json": "composer.lock", "Pipfile": "Pipfile.lock"}.get(filename)
+        if companion and "/".join([*parts[:-1], companion]) in paired_lockfiles:
+            # The adjacent lockfile covers the manifest's resolved dependencies.
             continue
         is_supported, file_type = _is_dependency_file(filename)
         if not is_supported and _is_requirements_variant(path):
             is_supported, file_type = True, "requirements"
         if not is_supported:
-            reason = _unsupported_reason(path, npm_lock_dirs)
+            reason = _unsupported_reason(path, node_lock_dirs)
             if reason is not None and filename == "package.json":
                 # Possibly an npm workspace member, read through an ancestor's
                 # package-lock.json (S5): decided once the lockfiles are read.
@@ -815,7 +825,7 @@ def discovery_scope(
         "commit": commit,
         "file_patterns": list(DISCOVERY_PATTERNS),
         "recognised_not_read": sorted(UNSUPPORTED_DEPENDENCY_FILES)
-        + ["package.json (without package-lock.json)"],
+        + ["package.json (without package-lock.json, pnpm-lock.yaml or yarn.lock)"],
         "skipped_directories": skipped,
         "tree_entries": discovery.tree_entries,
         "limits": {

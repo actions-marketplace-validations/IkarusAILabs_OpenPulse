@@ -81,9 +81,11 @@ An OSV range is a **union of intervals**: events are walked in
 version order, `introduced` opens an interval and `fixed` (exclusive)
 or `last_affected` (inclusive) closes it, so `introduced 1.0, fixed
 1.2, introduced 2.0, fixed 2.3` covers `[1.0, 1.2)` and `[2.0, 2.3)`.
-Only `SEMVER` and `ECOSYSTEM` ranges are evaluated: `GIT` ranges need
-commit-graph reasoning and are `None`, as is any unknown range type
-and any version at or past a `limit`. An advisory is cleared for a
+Only `SEMVER` and `ECOSYSTEM` ranges are evaluated. `GIT` ranges need
+commit-graph reasoning: an entry with only `GIT` ranges is `None`, and
+one that also has a version range is decided by the version range. Any
+other range type is `None`, and so is any version at or past a `limit`.
+An advisory is cleared for a
 version only when **every** affected entry decides `False`; one
 undetermined entry withholds the clearance. Withdrawn advisories
 assert nothing. Versions carrying an epoch (`1:2.3`, `1!2.3`) are not
@@ -275,6 +277,22 @@ overrides): three monthly reporting cycles, matching typical OSS
 disclosure-to-impact spans. Effective-date rules always take
 precedence over the window; a 365-day research window backstops
 unknown-announcement cases.
+
+### Bundled events (maintainers)
+
+The curated events shipped with OpenPulse (`CURATED_EVENTS` in
+`core/agent_tools.py`) stop clearing dependencies once their newest
+evidence is more than 90 days old. The `event-age` workflow runs this
+every Monday and fails when an event needs a refresh; it never runs on a
+pull request. Run it before each release too:
+
+    python scripts/check_event_age.py
+
+It lists the last day each event can clear a dependency and warns
+21 days ahead. It always exits 0. To refresh an event, fetch every cited
+source again, correct what changed, and set `fetched_at` only for the
+sources fetched. If the registered evaluation replays the event, first
+keep the old file unchanged in `evaluation/frozen_events/`.
 
 ## Public/internal/debug information boundary
 
@@ -520,9 +538,10 @@ holds inside a file: a manifest that declares dependencies but yields
 none must refuse or record skips, never return a silent empty set
 (the namespaced pom.xml regression, #112).
 
-Files OpenPulse recognises but cannot read (`yarn.lock`, `pnpm-lock.yaml`,
-`uv.lock`, `Pipfile.lock`, a `package.json` without its lockfile, ...)
-are listed as not inspected, so coverage is PARTIAL (v0.16.0 S1).
+Files OpenPulse recognises but cannot read, such as `bun.lock` and
+`gradle.lockfile`, are listed as not inspected, so coverage is PARTIAL
+(v0.16.0 S1). A `Pipfile` is also listed unless a `Pipfile.lock` in the
+same directory covers it.
 Requirements variants (`requirements-*.txt`, `requirements_*.txt`,
 `constraints*.txt`, any `.txt` in a `requirements/` directory) are read
 with the requirements parser (v0.18.0 S2). A `-r` or `-c` include pulls
@@ -554,15 +573,53 @@ today that needs `--fail-on-partial`.
 Monorepos (v0.18.0 S5): every member is found and read, or listed as not
 inspected. `packages/`, the conventional monorepo directory, is searched;
 only NuGet's restore folder under it (`packages/<Id>.<version>/`) is
-skipped. An npm workspace member's `package.json` is covered by the
-`package-lock.json` of the workspace that lists it; a `package.json` no
-read lockfile lists is not inspected. pnpm workspaces and uv projects
-are listed as not inspected (their lockfiles are not read yet). A Cargo
+skipped. A `package-lock.json`, `pnpm-lock.yaml` or `yarn.lock` covers the
+`package.json` in the same directory. An npm workspace's `package-lock.json` also covers
+the members it lists. A `package.json` with neither form of coverage is
+listed as not inspected. pnpm and Yarn workspace members are not yet covered
+through a root `pnpm-lock.yaml` or `yarn.lock`, so in such a monorepo each
+member's `package.json` makes coverage PARTIAL. pnpm and Yarn Berry (v2+)
+lockfiles usually don't record which registry a package came from (it is set
+in `.npmrc` or `.yarnrc.yml`), so a package from a private default registry
+is read as the public npm package of the same name; Yarn v1 records the URL
+of each tarball, and anything not from the public registry is skipped. OpenPulse reads `uv.lock` and `Pipfile.lock`
+wherever it finds them in the search scope. A Cargo
 workspace root is read (`[workspace.dependencies]`, or a note for a
 virtual manifest that declares none), as are its members and Cargo.lock.
 Poetry projects, Go modules and Maven modules in subdirectories are read
 where they are; a Maven version inherited from a parent POM is recorded
 as skipped, never guessed.
+
+## Advisory query coverage
+
+`discover` asks OSV about each package by its own ecosystem and name, at
+most `--max-packages` (default 500) of them, one request each. A bundle file
+is written only for a package with advisories, so `discover` also writes
+`_queries.json` into the bundles folder. It lists every package OSV covers
+as `queried`, `over_limit` or `failed`. The folder is written even when no
+package has an advisory.
+
+Every command that takes `--raw-bundle-dir` for an inventory (`check`,
+`digest`, `warnings`, `attest`) compares its packages with that record:
+
+| Package | Reported as | `--strict`, `--fail-on` (`check`, `attest`) | `--fail-on-partial` |
+|---|---|---|---|
+| Queried, nothing applies | `evaluated, no applicable evidence` | pass | pass |
+| Over the limit, query failed, not in the record, or its bundle is missing | not queried or not evaluated, with the reason | **fail** | fail |
+| In an ecosystem OSV is not queried for | not queried, with the ecosystem | pass | fail |
+| No bundle, in a folder without a record (0.26.0 and earlier, or made by hand) | not recorded whether it was queried | pass | fail |
+
+A gap never changes a relationship. The package stays UNKNOWN, or keeps the
+verdict an event gave it, and the reason says its advisories were not
+evaluated. It is not in the evidence contract: `attest` states it on stderr,
+in SARIF and in the job summary. The record has no freshness bound; each
+entry carries the time of its query (`at`). Two lockfiles can be discovered
+into one folder: a package keeps its entry until a later run names it.
+
+A package that only shares a name with a project in the catalog (npm
+`mongodb`, the Node.js driver, and the MongoDB server) is queried as itself.
+Its bundle carries its ecosystem (`npm%3Amongodb.json`) and is never read as
+the project's.
 
 ## Uncertainty handling
 
@@ -686,7 +743,9 @@ consumption.
 
 AFFECTS_ARTIFACT > AFFECTS_VERSION > AFFECTS_PACKAGE >
 NOT_AFFECTED > RELATED > AFFECTS_PROJECT > UNKNOWN.
-`affected` is True only for ARTIFACT/VERSION/PACKAGE. Within one
+`affected` is True only for ARTIFACT/VERSION/PACKAGE. The text output
+of `check` shows a PACKAGE verdict that rests only on advisories as
+"PACKAGE MATCH, version not confirmed"; it is still `affected`. Within one
 event, an evaluated negative beats RELATED/UNKNOWN. Across events, a
 clearance never outranks an unresolved association: while any cause
 is RELATED or AFFECTS_PROJECT, the headline is that cause, not
